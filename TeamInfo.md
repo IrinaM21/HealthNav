@@ -12,8 +12,8 @@
 | Member1     |  irinavm2@illinois.edu    |
 | Member2     |Vijay Karthick Vaidyanathan|
 | Member2     |      vkv4@illinois.edu    |
-| Member3     |                           |
-| Member3     |                           |
+| Member3     |Sia Upadhyay                           |
+| Member3     |      supad81@illinois.edu                     |
 
 ## Project Information
 
