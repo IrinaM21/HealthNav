@@ -188,26 +188,26 @@ We distribute work among members using the key components, each of which covers 
 
 ### Specific tasks and subtasks (team member responsible)
 - Visit log  (Vijay)
-Using the visit log, find the number of active people in a facility at that point of time.
-Once a user exits, update the visit log and allocation status to reflect properly to the next user on the active visits at the facility. 
+    - Using the visit log, find the number of active people in a facility at that point of time.
+    - Once a user exits, update the visit log and allocation status to reflect properly to the next user on the active visits at the facility. 
 - Application queries the four datasets appropriately (Sia)
-Get user input (fixed list of preferences)
-Union health care information tables
-Search health care information records for facilities matching the listed preferences
-Handles missing values correctly
-Triggers recommendation system
+    - Get user input (fixed list of preferences)
+    - Union health care information tables
+    - Search health care information records for facilities matching the listed preferences
+    - Handles missing values correctly
+    - Triggers recommendation system
 - Recommendation system identifies matching facilities (Irina)
-User chooses how many recommendations to view
-Users can provide feedback on recommendations
-Add to Feedback table for later analysis
-User inputs the selected facility
+    - User chooses how many recommendations to view
+    - Users can provide feedback on recommendations
+    - Add to Feedback table for later analysis
+    - User inputs the selected facility
 - Interactive map (Maya)
-Folium generates an interactive map of the recommendations
-User can click facilities to see why there were recommended
+    - Folium generates an interactive map of the recommendations
+    - User can click facilities to see why there were recommended
 - User data logic (Maya)
-User sign up
-Takes recommendations + user selection
-Handles user allocation
-Triggers visit log logic
+    - User sign up
+    - Takes recommendations + user selection
+    - Handles user allocation
+    - Triggers visit log logic
 
 
