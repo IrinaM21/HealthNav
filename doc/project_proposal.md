@@ -189,7 +189,8 @@ We distribute work among members using the key components, each of which covers 
 ### Specific tasks and subtasks (team member responsible)
 - Visit log  (Vijay)
     - Using the visit log, find the number of active people in a facility at that point of time.
-    - Once a user exits, update the visit log and allocation status to reflect properly to the next user on the active visits at the facility. 
+    - Once a user exits, update the visit log and allocation status to reflect properly to the next user on the active visits at the facility.
+    - Work with Maya on the User preferences of the user and the feedback mechanism. 
 - Application queries the four datasets appropriately (Sia)
     - Get user input (fixed list of preferences)
     - Union health care information tables
