@@ -1,6 +1,6 @@
 # PT1-Stage 2: Conceptual and Logical Database Design
 
-## 1: [UML diagram](./uml.pdf)
+## 1: [UML diagram](./uml_diagram.pdf)
 
 ## 2 & 3: Entity, relationship assumptions + requirements
 ### Requirements:
