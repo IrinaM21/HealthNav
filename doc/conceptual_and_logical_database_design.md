@@ -3,7 +3,8 @@
 ## 1: [UML diagram](./uml_diagram.pdf)
 
 ## 2 & 3: Entity, relationship assumptions + requirements
-#### **1. User**
+
+#### 1. **User**
 Modeling User as its own entity allows the application to handle authentication and group multiple requests, visit history, and allocations to a user account
 
 Attributes:
@@ -25,7 +26,7 @@ Attributes:
 - insurance_status: VARCHAR(20)
 - required_care: VARCHAR(100)
 
-#### **3: Allocation**
+#### 3: **Allocation**
 An allocation matches a specific request with a chosen facility and making allocation an entity successfully tracks match states. It exists only when the user picks a facility, so its columns would be NULL on requests with no pick.
 
 Attributes:
@@ -33,7 +34,7 @@ Attributes:
 - status VARCHAR(20)
 - allocated_at DECIMAL(16,6) 
 
-#### **4: VisitLog**
+#### 4: **VisitLog**
 VisitLog tracks real time events with changing statuses and timestamps, which are used to estimate the facility wait time. It is separate from Allocation because an allocation exists before the visit, and has no visit if the user decides not to go ahead, so those columns would be NULL on such rows.
 
 Attributes:
@@ -42,7 +43,7 @@ Attributes:
 - end_timestamp DECIMAL(16,6) 
 - status VARCHAR(20)
 
-#### **5: Feedback**
+#### 5: **Feedback**
 Users can optionally rate a facility and add comments after a visit ends or is cancelled. Most allocations never get feedback, so a separate entity avoids mostly-NULL columns on Allocation. It attaches to Allocation because a cancelled allocation can still get feedback.
 Attributes:
 - feedback_id INT
@@ -50,7 +51,7 @@ Attributes:
 - rating INT
 - comments VARCHAR(500)
 
-#### **6: Facility**
+#### 6: **Facility**
 We made Facility into its own entity to prevent data duplication and update anomalies from the physical and geographical properties that will be matched across many allocations and visits. Facility is also the shared supertype of Hospital and HealthCenter, which keeps what they have in common in one place. 
 
 Attributes:
@@ -64,7 +65,7 @@ Attributes:
 - zip_code VARCHAR(10)
 - facility_type VARCHAR(20)
 
-#### **7: Hospital**
+#### 7: **Hospital**
 This entity contains hospital-only information (beds, type, emergency services, CMS rating).  This is separate from the common attributes that Hospital shares with HealthCenter and it is a subclass of Facility.
 
 Attributes:
@@ -73,7 +74,7 @@ Attributes:
 - emergency_services Boolean
 - cms_rating INT
 
-#### **8: HealthCenter**
+#### 8: **HealthCenter**
 Health Center is its own entity because as with Hospitals, it would contain essential information that users should know before heading to the centers. This includes knowing the operating hours and the location in which the medical aid can be provided. This is separate from the common attributes that HealthCenter shares with Hospital, and it is a subclass of Facility. 
 
 Attributes:
