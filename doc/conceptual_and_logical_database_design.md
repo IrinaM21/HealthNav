@@ -32,7 +32,7 @@
 
 #### Relationship 4
 
-## 4: Normalization (./normalized_uml.pdf)
+## 4: [Normalization](./normalized_uml.pdf)
 
 ## 5: UML -> [relational schema](./schema.md)
 
