@@ -11,7 +11,7 @@ Attributes:
 - email VARCHAR(100)
 - password_hash VARCHAR(255)
 
-#### **2: HealthcareRequest**
+#### 2: **HealthcareRequest**
 To successfully match the user to a healthcare center, we need to represent the request as an entity. Each request is a set of attributes (below). They are distinguishable by request_id, which we use to avoid conflicts between requests.
 
 Attributes:
