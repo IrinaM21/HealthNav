@@ -358,3 +358,12 @@ ZipCode : zip_code VARCHAR(10), city VARCHAR(100), state VARCHAR(50). The city a
 
 ## 5: UML -> [relational schema](./schema.md)
 
+1. ZipCode(zip_code:VARCHAR(10) [PK], city:VARCHAR(100) [NOT NULL], state:VARCHAR(50) [NOT NULL])
+2. User(user_id:INT [PK], email:VARCHAR(100) [UNIQUE, NOT NULL], password_hash:VARCHAR(255) [NOT NULL])
+3. HealthcareRequest(request_id:INT [PK], user_id:INT [FK to User.user_id, NOT NULL], max_distance:DECIMAL(5,2), timestamp:DECIMAL(16,6), zip_code:VARCHAR(10) [FK to ZipCode.zip_code, NOT NULL], preferred_facility_type:VARCHAR(30), insurance_status:VARCHAR(20), required_care:VARCHAR(100))
+4. Facility(facility_id:INT [PK], latitude:DECIMAL(9,6), longitude:DECIMAL(9,6), facility_name:VARCHAR(255), address:VARCHAR(255), zip_code:VARCHAR(10) [FK to ZipCode.zip_code, NOT NULL], facility_type:VARCHAR(20))
+5. Hospital(facility_id:INT [PK, FK to Facility.facility_id], number_of_beds:INT, cms_rating:INT, hospital_type:VARCHAR(50), emergency_services:BOOLEAN)
+6. HealthCenter(facility_id:INT [PK, FK to Facility.facility_id], operating_hours_per_week:INT, health_center_type:VARCHAR(50))
+7. Allocation(allocation_id:INT [PK], request_id:INT [FK to HealthcareRequest.request_id, UNIQUE, NOT NULL], facility_id:INT [FK to Facility.facility_id, NOT NULL], allocated_at:DECIMAL(16,6), status:VARCHAR(20))
+8. Feedback(feedback_id:INT [PK], allocation_id:INT [FK to Allocation.allocation_id, UNIQUE, NOT NULL], submitted_at:DECIMAL(16,6), ratings:INT, comments:VARCHAR(500))
+9. VisitLog(visit_id:INT [PK], allocation_id:INT [FK to Allocation.allocation_id, UNIQUE, NOT NULL], start_timestamp:DECIMAL(16,6), end_timestamp:DECIMAL(16,6), status:VARCHAR(20))
