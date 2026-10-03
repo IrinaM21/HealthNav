@@ -216,98 +216,145 @@ To handle this, we create a new table ZipCode(zip_code, city, state). city and s
 The left side zip_code is not a superkey of Facility, because many facilities can share one ZIP code. Thus BCNF is violated.
 
 To normalize this we will decompose this table into two.
-- ZipCode(zip_code, city, state)
-Functional Dependencies:
-zip_code → city, state
-Closure:
-{zip_code}+ = {zip_code, city, state}, which is all attributes, so it is a superkey.
-Primary Key: zip_code
-Reason it is in Normalized State:
-This is in BCNF, because its only determinant, zip_code, is a superkey.
+- **ZipCode(zip_code, city, state)**
+
+  **Functional Dependencies:**
+
+  zip_code → city, state
+
+  **Closure:**
+
+  {zip_code}+ = {zip_code, city, state}, which is all attributes, so it is a superkey.
+
+  **Primary Key:** zip_code
+  
+  **Reason it is in Normalized State:**
+
+  This is in BCNF, because its only determinant, zip_code, is a superkey.
 
 
-Facility(facility_id, latitude, longitude, facility_name, address, zip_code, facility_type)
-Functional Dependency:
-facility_id → latitude, longitude, facility_name, address, zip_code, facility_type
-Closure:
-{facility_id}+ = {facility_id, latitude, longitude, facility_name, address, zip_code, facility_type}, which are all attributes, so it is a superkey.
-Primary Key: facility_id
-Reason it is in Normalized State:
-The table is in BCNF because city and state were moved out, so facility_id is the only determinant, and it is a superkey. zip_code is now a foreign key to ZipCode and no longer determines any other column in this table.
+- **Facility(facility_id, latitude, longitude, facility_name, address, zip_code, facility_type)**
 
-Hospital → facility_id, number_of_beds, cms_rating, hospital_type, emergency_services
-Functional Dependencies
-facility_id → number_of_beds, cms_rating, hospital_type, emergency_services
-Closure:
-{facility_id}+ = {facility_id, number_of_beds, cms_rating, hospital_type, emergency_services}, which are all attributes, so it is the key. 
-Candidate key: facility_id
-Primary key: facility_id (also a foreign key to Facility). A hospital is a facility, so it shares the facility's identity.
-Reason it is in Normalized State:
+  **Functional Dependency:**
+
+  facility_id → latitude, longitude, facility_name, address, zip_code, facility_type
+
+  **Closure:**
+
+  {facility_id}+ = {facility_id, latitude, longitude, facility_name, address, zip_code, facility_type}, which are all
+  attributes, so it is a superkey.
+
+  **Primary Key:** facility_id
+
+  **Reason it is in Normalized State:**
+
+  The table is in BCNF because city and state were moved out, so facility_id is the only determinant, and it is a        superkey. zip_code is now a foreign key to ZipCode and no longer determines any other column in this table.
+
+
+**Hospital → facility_id, number_of_beds, cms_rating, hospital_type, emergency_services**
+
+**Functional Dependencies**
+- facility_id → number_of_beds, cms_rating, hospital_type, emergency_services
+
+**Closure:**
+- {facility_id}+ = {facility_id, number_of_beds, cms_rating, hospital_type, emergency_services}, which are all
+  attributes, so it is the key. 
+
+**Candidate key:** facility_id
+
+**Primary key:** facility_id (also a foreign key to Facility). A hospital is a facility, so it shares the facility's identity.
+
+**Reason it is in Normalized State:**
+
 Further decomposition is not possible. There is only one candidate key. Since there are no remaining dependencies that violate BCNF, Hospital follows BCNF.
 
+**HealthCenter → facility_id, operating_hours_per_week, health_center_type**
 
-HealthCenter → facility_id, operating_hours_per_week, health_center_type
-Functional Dependencies:
-facility_id → operating_hours_per_week, health_center_type
-Closure:
-{facility_id}+ = {facility_id, operating_hours_per_week, health_center_type}, which is all attributes, so it is the key. 
-Candidate key: facility_id
-Primary key: facility_id (also a foreign key to Facility). The health center is a facility and shares its identity, and each facility has at most one health-center row.
-Reason it is in Normalized State:
+**Functional Dependencies:**
+- facility_id → operating_hours_per_week, health_center_type
+  
+**Closure:**
+- {facility_id}+ = {facility_id, operating_hours_per_week, health_center_type}, which is all attributes, so it is the
+  key. 
+
+**Candidate key:** facility_id
+
+**Primary key:** facility_id (also a foreign key to Facility). The health center is a facility and shares its identity, and each facility has at most one health-center row.
+
+**Reason it is in Normalized State:**
 
 Further decomposition is not possible. There is only one candidate key. Since there are no remaining dependencies that violate BCNF, HealthCenter follows BCNF.
 
 
-Allocation → allocation_id, request_id, facility_id, allocated_at, status
-Functional Dependencies:
-allocation_id → request_id, facility_id, allocated_at, status
-request_id → allocation_id, facility_id, allocated_at, status
-Closure:
-{allocation_id}+ = {allocation_id, request_id, facility_id, allocated_at, status}, which is all attributes, so it is a superkey.
-{request_id}+ = {request_id, allocation_id, facility_id, allocated_at, status}, which is all attributes, so it is a superkey.
-Candidate keys: allocation_id, request_id
-Primary key: allocation_id.
-Reason it is in Normalized State:
+**Allocation → allocation_id, request_id, facility_id, allocated_at, status**
+
+**Functional Dependencies:**
+- allocation_id → request_id, facility_id, allocated_at, status
+- request_id → allocation_id, facility_id, allocated_at, status
+
+**Closure:**
+- {allocation_id}+ = {allocation_id, request_id, facility_id, allocated_at, status}, which is all attributes, so it is a superkey.
+- {request_id}+ = {request_id, allocation_id, facility_id, allocated_at, status}, which is all attributes, so it is a superkey.
+
+**Candidate keys:** allocation_id, request_id
+
+**Primary key:** allocation_id
+
+**Reason it is in Normalized State:**
+
 Further decomposition is not possible. Although request_id →  allocation_id, since request_id is a candidate key, is in BCNF.
 
+**Feedback → feedback_id, allocation_id, submitted_at, ratings, comments**
 
-Feedback → feedback_id, allocation_id, submitted_at, ratings, comments
+**Functional Dependencies:**
+- feedback_id → allocation_id, submitted_at, ratings, comments
+- allocation_id → feedback_id, submitted_at, ratings, comments
 
-Functional Dependencies: 
-feedback_id → allocation_id, submitted_at, ratings, comments
-allocation_id → feedback_id, submitted_at, ratings, comments
-Closure:
-{feedback_id}+ = {feedback_id, allocation_id, submitted_at, ratings, comments}, which is all attributes, so it is a superkey.
-{allocation_id}+ = {allocation_id, feedback_id, submitted_at, ratings, comments}, which is all attributes, so it is a superkey.
-Candidate keys: feedback_id, allocation_id
-Primary key: feedback_id.
-Reason it is in Normalized State:
+**Closure:**
+- {feedback_id}+ = {feedback_id, allocation_id, submitted_at, ratings, comments}, which is all attributes, so it is a
+  superkey.
+- {allocation_id}+ = {allocation_id, feedback_id, submitted_at, ratings, comments}, which is all attributes, so it is
+  a superkey.
+
+**Candidate keys:** feedback_id, allocation_id
+
+**Primary key:** feedback_id.
+
+**Reason it is in Normalized State:**
+
 Further decomposition is not possible. Although allocation_id→feedback_id, since allocation_id is a candidate key, is in BCNF.
 
+**VisitLog → visit_id, allocation_id, start_timestamp, end_timestamp, status**
 
-VisitLog → visit_id, allocation_id, start_timestamp, end_timestamp, status
-Functional Dependencies:
-visit_id → allocation_id, start_timestamp, end_stamp, status
-allocation_id → visit_id, start_timestamp, end_stamp, status
-Closure:
-{visit_id}+ = {visit_id, allocation_id, start_timestamp, end_stamp, status}, which are all attributes, so it is a superkey.
-{allocation_id}+ = {allocation_id, visit_id, start_timestamp, end_stamp, status}, which are all attributes, so it is a superkey.
+**Functional Dependencies:**
+- visit_id → allocation_id, start_timestamp, end_stamp, status
+- allocation_id → visit_id, start_timestamp, end_stamp, status
 
-Candidate keys: visit_id, allocation_id
-Primary key: visit_id.
-Reason it is in Normalized State:
+**Closure:**
+- {visit_id}+ = {visit_id, allocation_id, start_timestamp, end_stamp, status}, which are all attributes, so it is a
+  superkey.
+- {allocation_id}+ = {allocation_id, visit_id, start_timestamp, end_stamp, status}, which are all attributes, so it is
+  a superkey.
+
+**Candidate keys:** visit_id, allocation_id
+
+**Primary key:** visit_id.
+
+**Reason it is in Normalized State:**
+
 Further decomposition is not possible. Although allocation_id→visit_id, since allocation_id is a candidate key, is in BCNF.
-
-
 
 The normalized UML is displayed in the image /normalized_uml.png
 
 Updated relations after normalization based on the uml diagram:
-ZipCode : zip_code VARCHAR(10), city VARCHAR(100), state VARCHAR(50). The city and state depend on the ZIP code.
-(ZipCode)<----> (HealthcareRequest): each request is made from exactly one ZIP code, and a ZIP code can have many requests or none. Cardinality (1, 0..*).
-(ZipCode)<----> (Facility): each facility is located in exactly one ZIP code, and a ZIP code can have many facilities or none. Cardinality (1, 0..*).
-The rest of the relations remain the same, as they were determined to already follow BCNF.
 
+ZipCode : zip_code VARCHAR(10), city VARCHAR(100), state VARCHAR(50). The city and state depend on the ZIP code.
+
+**(ZipCode)<----> (HealthcareRequest):** each request is made from exactly one ZIP code, and a ZIP code can have many requests or none. Cardinality (1, 0..*).
+
+**(ZipCode)<----> (Facility):** each facility is located in exactly one ZIP code, and a ZIP code can have many facilities or none. Cardinality (1, 0..*).
+
+**The rest of the relations remain the same, as they were determined to already follow BCNF.**
 
 ## 5: UML -> [relational schema](./schema.md)
 
