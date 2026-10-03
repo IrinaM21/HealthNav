@@ -171,36 +171,52 @@ To handle this, we create a new table ZipCode(zip_code, city, state). city and s
 - ZipCode → zip_code, city, state
   
   **Functional Dependencies:**
-  - zip_code → city, state
-Closure:
-{zip_code}+ = {zip_code, city, state}, which is all attributes, so it is a superkey.
-Primary Key: zip_code
-Reason it is in Normalized State:
-This is in BCNF, because its only determinant, zip_code, is a superkey.
-HealthcareRequest –> request_id, user_id, max_distance, timestamp, zip_code, preferred_facility_type, insurance_status, required_care
-Functional Dependencies:
-request_id → user_id, max_distance, timestamp, zip_code, preferred_facility_type, insurance_status, required_care
-Closure:
+  
+  zip_code → city, state
+  
+  **Closure:**
 
-{request_id}+ = {request_id, user_id, max_distance, timestamp, zip_code, preferred_facility_type, insurance_status, required_care}, which are all attributes, so it is a superkey.
-Primary Key: request_id
-Reason it is in Normalized State:
+  {zip_code}+ = {zip_code, city, state}, which is all attributes, so it is a superkey.
 
-This is in BCNF, because its only determinant, request_id, is a superkey. zip_code is now a foreign key to ZipCode and no longer determines any other column in this table.
+  **Primary Key:** zip_code
+  
+  **Reason it is in Normalized State:**
+  
+  This is in BCNF, because its only determinant, zip_code, is a superkey.
+  
+  **HealthcareRequest –> request_id, user_id, max_distance, timestamp, zip_code, preferred_facility_type,
+  insurance_status, required_care**
+  
+  **Functional Dependencies:**
 
-Facility → facility_id, latitude, longitude, facility_name, address, city, state, zip_code, facility_type
-Functional Dependencies:
-facility_id → latitude, longitude, facility_name, address, city, state, zip_code, facility_type
-zip_code → city, state (assumption: each ZIP code maps to exactly one city and one state)
-Closure:
-{facility_id}+ = {facility_id, latitude, longitude, facility_name, address, city, state, zip_code, facility_type}, which are all attributes, so it is the key.
-{zip_code}+ = {zip_code, city, state}, which is not all attributes, so zip_code is not a superkey.
-Candidate key: facility_id. Its closure is every attribute in the table, so it is the only key. 
+  request_id → user_id, max_distance, timestamp, zip_code, preferred_facility_type, insurance_status, required_care
+
+  **Closure:**
+
+  {request_id}+ = {request_id, user_id, max_distance, timestamp, zip_code, preferred_facility_type, insurance_status,     required_care}, which are all attributes, so it is a superkey.
+  
+  **Primary Key:** request_id
+
+  **Reason it is in Normalized State:**
+
+  This is in BCNF, because its only determinant, request_id, is a superkey. zip_code is now a foreign key to ZipCode     and no longer determines any other column in this table.
+
+**Facility → facility_id, latitude, longitude, facility_name, address, city, state, zip_code, facility_type**
+
+**Functional Dependencies:**
+- facility_id → latitude, longitude, facility_name, address, city, state, zip_code, facility_type
+- zip_code → city, state (assumption: each ZIP code maps to exactly one city and one state)
+
+**Closure:**
+- {facility_id}+ = {facility_id, latitude, longitude, facility_name, address, city, state, zip_code, facility_type}, which are all attributes, so it is the key.
+- {zip_code}+ = {zip_code, city, state}, which is not all attributes, so zip_code is not a superkey.
+
+**Candidate key:** facility_id. Its closure is every attribute in the table, so it is the only key. 
+
 The left side zip_code is not a superkey of Facility, because many facilities can share one ZIP code. Thus BCNF is violated.
+
 To normalize this we will decompose this table into two.
-
-
-ZipCode(zip_code, city, state)
+- ZipCode(zip_code, city, state)
 Functional Dependencies:
 zip_code → city, state
 Closure:
