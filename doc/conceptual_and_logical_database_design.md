@@ -344,11 +344,11 @@ Further decomposition is not possible. Although allocation_id→feedback_id, sin
 
 Further decomposition is not possible. Although allocation_id→visit_id, since allocation_id is a candidate key, is in BCNF.
 
-The normalized UML is displayed in the image (./normalized_uml.png)
+The normalized UML diagram is here: [normalized_uml.pdf](./normalized_uml.pdf)
 
 Updated relations after normalization based on the uml diagram:
 
-ZipCode : zip_code VARCHAR(10), city VARCHAR(100), state VARCHAR(50). The city and state depend on the ZIP code.
+ZipCode : zip_code VARCHAR(10), city VARCHAR(100), state VARCHAR(100). The city and state depend on the ZIP code.
 
 **(ZipCode)<----> (HealthcareRequest):** each request is made from exactly one ZIP code, and a ZIP code can have many requests or none. Cardinality (1, 0..*).
 
