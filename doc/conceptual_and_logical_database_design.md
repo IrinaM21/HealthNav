@@ -128,7 +128,7 @@ We want to capture specific outpatient attributes for health centers. A facility
 
 So the cardinality of this relationship is (1, 0..1).
 
-## 4: [Normalization](./normalized_uml.pdf)
+## 4: [Normalization]
 
 We chose BCNF decomposition to normalize our table. Below we describe this process applied to each relation to show that the resulting relations are normal, following BCNF (and by extension, 3NF, 2NF, 1NF).
 
@@ -344,7 +344,7 @@ Further decomposition is not possible. Although allocation_id→feedback_id, sin
 
 Further decomposition is not possible. Although allocation_id→visit_id, since allocation_id is a candidate key, is in BCNF.
 
-The normalized UML is displayed in the image /normalized_uml.png
+The normalized UML is displayed in the image (./normalized_uml.png)
 
 Updated relations after normalization based on the uml diagram:
 
