@@ -22,8 +22,8 @@ Attributes:
 - max_distance: DECIMAL(5,2) 
 - timestamp: DECIMAL(16,6)
 - zip_code: VARCHAR (10)
-- city: VARCHAR (50)
-- state: VARCHAR (50) 
+- city: VARCHAR (100)
+- state: VARCHAR (100) 
 - preferred_facility_type: VARCHAR(30)
 - insurance_status: VARCHAR(20)
 - required_care: VARCHAR(100)
@@ -50,7 +50,7 @@ Users can optionally rate a facility and add comments after a visit ends or is c
 Attributes:
 - feedback_id INT
 - submitted_at DECIMAL(16,6)
-- rating INT
+- ratings INT
 - comments VARCHAR(500)
 
 #### 6: **Facility**
@@ -63,7 +63,7 @@ Attributes:
 - facility_name VARCHAR(255)
 - address VARCHAR(255)
 - city VARCHAR (100)
-- state VARCHAR(50)
+- state VARCHAR(100)
 - zip_code VARCHAR(10)
 - facility_type VARCHAR(20)
 
@@ -327,13 +327,13 @@ Further decomposition is not possible. Although allocation_id→feedback_id, sin
 **VisitLog → visit_id, allocation_id, start_timestamp, end_timestamp, status**
 
 **Functional Dependencies:**
-- visit_id → allocation_id, start_timestamp, end_stamp, status
-- allocation_id → visit_id, start_timestamp, end_stamp, status
+- visit_id → allocation_id, start_timestamp, end_timestamp, status
+- allocation_id → visit_id, start_timestamp, end_timestamp, status
 
 **Closure:**
-- {visit_id}+ = {visit_id, allocation_id, start_timestamp, end_stamp, status}, which are all attributes, so it is a
+- {visit_id}+ = {visit_id, allocation_id, start_timestamp, end_timestamp, status}, which are all attributes, so it is a
   superkey.
-- {allocation_id}+ = {allocation_id, visit_id, start_timestamp, end_stamp, status}, which are all attributes, so it is
+- {allocation_id}+ = {allocation_id, visit_id, start_timestamp, end_timestamp, status}, which are all attributes, so it is
   a superkey.
 
 **Candidate keys:** visit_id, allocation_id
@@ -358,7 +358,7 @@ ZipCode : zip_code VARCHAR(10), city VARCHAR(100), state VARCHAR(50). The city a
 
 ## 5: UML -> [relational schema](./schema.md)
 
-1. ZipCode(zip_code:VARCHAR(10) [PK], city:VARCHAR(100) [NOT NULL], state:VARCHAR(50) [NOT NULL])
+1. ZipCode(zip_code:VARCHAR(10) [PK], city:VARCHAR(100) [NOT NULL], state:VARCHAR(100) [NOT NULL])
 2. User(user_id:INT [PK], email:VARCHAR(100) [UNIQUE, NOT NULL], password_hash:VARCHAR(255) [NOT NULL])
 3. HealthcareRequest(request_id:INT [PK], user_id:INT [FK to User.user_id, NOT NULL], max_distance:DECIMAL(5,2), timestamp:DECIMAL(16,6), zip_code:VARCHAR(10) [FK to ZipCode.zip_code, NOT NULL], preferred_facility_type:VARCHAR(30), insurance_status:VARCHAR(20), required_care:VARCHAR(100))
 4. Facility(facility_id:INT [PK], latitude:DECIMAL(9,6), longitude:DECIMAL(9,6), facility_name:VARCHAR(255), address:VARCHAR(255), zip_code:VARCHAR(10) [FK to ZipCode.zip_code, NOT NULL], facility_type:VARCHAR(20))
