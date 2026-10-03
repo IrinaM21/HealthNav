@@ -143,6 +143,7 @@ We chose BCNF decomposition to normalize our table. Below we describe this proce
 - {email}+ = {email, user_id, password_hash}, which is all attributes, so it is a superkey.
 
 **Candidate keys:** user_id, email
+
 **Primary key:** user_id.
 
 **Reason it is in Normalized State:**
@@ -168,8 +169,9 @@ Since zip_code is not a superkey (many requests can share one ZIP code), so BCNF
 To handle this, we create a new table ZipCode(zip_code, city, state). city and state are removed from HealthcareRequest, and zip_code becomes a foreign key to ZipCode.
 
 - ZipCode → zip_code, city, state
+  
   **Functional Dependencies:**
-zip_code → city, state
+  - zip_code → city, state
 Closure:
 {zip_code}+ = {zip_code, city, state}, which is all attributes, so it is a superkey.
 Primary Key: zip_code
