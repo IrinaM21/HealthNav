@@ -356,7 +356,7 @@ ZipCode : zip_code VARCHAR(10), city VARCHAR(100), state VARCHAR(100). The city 
 
 **The rest of the relations remain the same, as they were determined to already follow BCNF.**
 
-## 5: UML -> [relational schema](./schema.md)
+## 5: UML -> [relational schema](./normalized_uml.pdf)
 
 1. ZipCode(zip_code:VARCHAR(10) [PK], city:VARCHAR(100) [NOT NULL], state:VARCHAR(100) [NOT NULL])
 2. User(user_id:INT [PK], email:VARCHAR(100) [UNIQUE, NOT NULL], password_hash:VARCHAR(255) [NOT NULL])
