@@ -2,8 +2,328 @@
 
 ## Part 1
 
-### Tables
+### Tables (DDL)
+
+```
+CREATE TABLE 
+  health.user (
+    user_id INT PRIMARY KEY,
+    email VARCHAR(255) NOT NULL, 
+    password_hash VARCHAR(255) NOT NULL
+  ); 
+  
+```
+```
+CREATE TABLE 
+  health.healthcare_request (
+    request_id INT PRIMARY KEY,
+    user_id INT NOT NULL,
+    max_distance DECIMAL(5,2),
+    requested_at DECIMAL(16,6),
+    zip_code CHAR(5) NOT NULL, 
+    preferred_facility_type VARCHAR(30),
+    insurance_status VARCHAR(20),
+    required_care VARCHAR(100),
+    latitude DECIMAL(9,6),
+    longitude DECIMAL(9,6),
+    FOREIGN KEY (user_id) REFERENCES health.user(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (zip_code) REFERENCES health.zipcode(zip_code)
+  );
+  
+```
+```
+CREATE TABLE
+  health.allocations ( 
+    allocation_id INT PRIMARY KEY AUTO_INCREMENT,
+    request_id INT,
+    facility_id INT,
+    allocated_at DECIMAL(16,6),
+    status VARCHAR(20),
+    FOREIGN KEY (request_id) REFERENCES health.healthcare_request(request_id),
+    FOREIGN KEY (facility_id) REFERENCES health.facilities(id)
+    );
+  
+```
+```
+CREATE TABLE 
+health.general_hospital_info (
+	facility_id INT PRIMARY KEY,
+	facility_name VARCHAR(255),
+	address VARCHAR(255),
+	zip_code CHAR(5),
+	emergency_services BOOLEAN,
+	cms_rating INT NULL,
+	FOREIGN KEY (zip_code) REFERENCES health.ZipCode(zip_code)
+);
+  
+```
+```
+CREATE TABLE 
+health.hospital_info (
+	id INT PRIMARY KEY,
+  latitude DECIMAL(9,6), 
+  longitude DECIMAL(9,6),
+	facility_name VARCHAR(255), 
+  address VARCHAR(255), 
+  city VARCHAR(255), 
+  state VARCHAR(10), 
+  zipcode CHAR(5), 
+  hospital_type VARCHAR(225), 
+  number_of_beds INT
+); 
+  
+```
+```
+CREATE TABLE 
+health.timely_effective_care (
+  quality_id INT PRIMARY KEY AUTO_INCREMENT,
+	facility_id INT,
+  facility_name VARCHAR(255),
+	address VARCHAR(255),
+	zip_code CHAR(5),
+  FOREIGN KEY (facility_id) REFERENCES health.general_hospital_info(facility_id) ON DELETE CASCADE
+); 
+  
+```
+```
+CREATE TABLE health.hospital_info_care AS
+  SELECT
+  g.facility_id, 
+  g.facility_name, 
+  g.address, 
+  g.zip_code, 
+  g.emergency_services, 
+  g.cms_rating
+  FROM health.general_hospital_info g INNER JOIN health.timely_effective_care t ON (g.facility_id = t.facility_id)
+  GROUP BY g.facility_id; 
+  
+```
+```
+CREATE TABLE hospitals AS
+  SELECT 
+    h1.facility_id,
+    h1.facility_name,
+    h1.address,
+    h1.zip_code, 
+    h1.emergency_services, 
+    h1.cms_rating, 
+    h2.latitude,
+    h2.longitude,
+    h2.hospital_type, 
+    h2.number_of_beds
+  FROM hospital_info_care h1 INNER JOIN hospital_info h2 ON (h1.facility_name = h2.facility_name);
+  
+```
+```
+CREATE TABLE 
+health.healthcenters (
+  health_center_number INT PRIMARY KEY AUTO_INCREMENT, 
+  health_center_name VARCHAR(225),
+  -- not used i.e. for join 
+	-- health_center_number INT,
+	operating_hours_per_week INT,
+	health_center_type VARCHAR(50),
+	address VARCHAR(255),
+	city VARCHAR(255),
+	state VARCHAR(10), 
+  latitude DECIMAL(9,6), 
+  longitude DECIMAL(9,6),
+  zip_code CHAR(5),
+  FOREIGN KEY (zip_code) REFERENCES health.ZipCode(zip_code)
+); 
+  
+```
+```
+CREATE TABLE health.facilities AS
+  SELECT
+  'Hospital' AS facility_type,
+  h0.hospital_type AS facility_subtype,
+	h0.facility_id,
+	h0.facility_name, 
+	h0.address,
+	h0.zip_code,
+	h0.emergency_services,
+	h0.cms_rating,
+	number_of_beds,
+	NULL AS operating_hours_per_week, 
+	h0.latitude,
+	h0.longitude
+  FROM health.hospitals h0
+UNION 
+  SELECT
+  'HealthcareCenter' AS facility_type,
+  h1.health_center_type AS facility_subtype,
+	h1.health_center_number AS facility_id,
+	h1.health_center_name AS facility_name,
+	h1.address,
+	h1.zip_code,
+	NULL AS emergency_services,
+	NULL AS cms_rating, 
+	NULL AS number_of_beds, 
+	h1.operating_hours_per_week,
+	h1.latitude, 
+	h1.longitude
+  FROM health.healthcenters h1; 
+  
+```
+```
+CREATE TABLE
+  health.feedback ( 
+    feedback_id INT PRIMARY KEY AUTO_INCREMENT,
+    allocation_id INT,
+    ratings INT,
+    submitted_at DECIMAL(16,6),
+    comments VARCHAR(500),
+    FOREIGN KEY (allocation_id) REFERENCES health.allocations(allocation_id) ON DELETE CASCADE
+    );
+  
+```
+```
+CREATE TABLE 
+health.zip_code (
+    zip_code  CHAR(5)       PRIMARY KEY,
+    city      VARCHAR(100)  NOT NULL,
+    state     CHAR(2)       NOT NULL,
+    CONSTRAINT chk_zip_format CHECK (zip_code REGEXP '^[0-9]{5}$')
+);
+  
+```
+```
+CREATE TABLE health.visit_log (
+    visit_id INT AUTO_INCREMENT PRIMARY KEY,
+    allocation_id INT NOT NULL UNIQUE,
+    start_timestamp DECIMAL(16,6) NOT NULL,
+    end_timestamp DECIMAL(16,6),
+    status ENUM('active', 'completed') NOT NULL DEFAULT 'active',
+    CONSTRAINT fk_visit_alloc
+        FOREIGN KEY (allocation_id)
+        REFERENCES health.allocations(allocation_id)
+        ON DELETE CASCADE,
+    CONSTRAINT chk_visit_times
+        CHECK (
+            end_timestamp IS NULL
+            OR end_timestamp >= start_timestamp
+        ),
+    CONSTRAINT chk_visit_active
+        CHECK (
+            (status = 'active' AND end_timestamp IS NULL)
+            OR
+            (status = 'completed' AND end_timestamp IS NOT NULL)
+        )
+);
+```
 
 ### Advanced Queries
+```
+EXPLAIN ANALYZE
+  SELECT
+  g.facility_id, 
+  g.facility_name, 
+  g.address, 
+  g.zip_code, 
+  g.emergency_services, 
+  g.cms_rating
+  FROM health.general_hospital_info g INNER JOIN health.timely_effective_care t ON (g.facility_id = t.facility_id)
+  GROUP BY g.facility_id;
+  
+```
+```
+-- matches user's preferred type that have no current in progress allocation
+-- EXCEPT for set difference, subquery for latest request
+
+-- all facilities of the type user requests
+
+-- for our future explain analyze
+EXPLAIN ANALYZE
+
+SELECT f.facility_id, f.facility_name, f.facility_type, f.zip_code
+FROM facilities f
+-- from most recent request
+
+WHERE f.facility_type IN (
+  SELECT h.preferred_facility_type
+  FROM healthcare_request h
+  WHERE h.requested_at >= ALL (SELECT h1.requested_at FROM healthcare_request h1)
+)
+
+-- set difference removes everything in second half from the first half
+
+EXCEPT
+
+-- facilities user already has in a actice allocation
+
+SELECT f.facility_id, f.facility_name, f.facility_type, f.zip_code
+FROM allocations a
+-- link each allocation to each facility
+ 
+JOIN facilities f on a.facility_id = f.facility_id
+
+-- link each allocation back to rest
+-- tells us which user the allocation belongs to
+-- TODO: confirm status value
+
+JOIN healthcare_request h ON a.request_id = h.request_id
+WHERE a.status = 'active'
+-- only counts allocations that belong to the user who made the most recent request
+
+AND h.user_id IN (SELECT h2.user_id
+FROM healthcare_request h2
+WHERE h2.requested_at >= ALL (SELECT h1.requested_at FROM healthcare_request h1))
+-- sorts final result after except
+-- no limit for now
+
+-- return in order of facility name
+ORDER BY facility_name;
+  
+```
+```
+-- list of available facilities, sorted by preference match DESC, break ties by distance
+-- Using lat, long to get distance (no GMaps API w/in MySQL)
+
+EXPLAIN ANALYZE
+-- get facility names, prefs met ([0,2]), distances
+SELECT tmp1.facility_name, COUNT(*) as num_prefs_met, tmp1.d
+
+FROM
+-- distance check
+(SELECT f.facility_name,
+      -- using built-in MySQL distance formula (faster + cleaner than haversine by hand)
+      -- here for use for sort
+       ST_Distance_Sphere(
+           POINT(f.longitude, f.latitude),
+           POINT(h.longitude, h.latitude)
+           -- convert from meters to miles
+       ) / 1609.344 AS d
+-- intended 1 healthcare request x all facilities 
+-- use lat, long of h, f zip codes to get distances
+FROM healthcare_request h, facilities f
+WHERE h.requested_at <= ALL(SELECT h1.requested_at FROM healthcare_request h1)
+      AND h.max_distance >= ST_Distance_Sphere(
+          POINT(f.longitude, f.latitude),
+          POINT(h.longitude, h.latitude)
+      ) / 1609.344
+ORDER BY d
+) as tmp1
+
+JOIN
+
+-- required care check v1
+(SELECT f.facility_name
+FROM healthcare_request h, facilities f
+-- required care LIKE facility name (i.e. name contains the speciality, or hospital for needed emergency services)
+WHERE h.required_care LIKE CONCAT('%', f.facility_name, '%')
+  OR (h.required_care LIKE '%urgent%' AND f.facility_type = 'Hospital' AND f.emergency_services)
+) as tmp2
+
+ON tmp1.facility_name = tmp2.facility_name
+GROUP BY tmp1.facility_name, tmp1.d
+ORDER BY num_prefs_met DESC, tmp1.d;
+  
+```
 
 ## Part 2
+
+### EXPLAIN ANALYZE - NO INDEXING
+
+
+
