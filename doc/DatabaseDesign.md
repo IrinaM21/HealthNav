@@ -305,7 +305,7 @@ WHERE h.requested_at <= ALL(SELECT h1.requested_at FROM healthcare_request h1)
 ORDER BY d
 ) as tmp1
 
-JOIN
+LEFT JOIN
 
 -- required care check v1
 (SELECT f.facility_name
