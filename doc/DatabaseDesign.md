@@ -320,6 +320,7 @@ GROUP BY tmp1.facility_name, tmp1.d
 ORDER BY num_prefs_met DESC, tmp1.d;
   
 ```
+![top 15 rows of results](./rec_list.png)
 
 ## Part 2
 
