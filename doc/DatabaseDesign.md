@@ -288,13 +288,14 @@ FROM
 -- distance check
 (SELECT f.facility_name,
       -- using built-in MySQL distance formula (faster + cleaner than haversine by hand)
-      -- here for use for sort
+      -- calculate in advance so we can sort with it
        ST_Distance_Sphere(
            POINT(f.longitude, f.latitude),
            POINT(h.longitude, h.latitude)
            -- convert from meters to miles
        ) / 1609.344 AS d
 -- intended 1 healthcare request x all facilities 
+-- (TODO: get the 1 request, integrate w other query filtering on allocations)
 -- use lat, long of h, f zip codes to get distances
 FROM healthcare_request h, facilities f
 WHERE h.requested_at <= ALL(SELECT h1.requested_at FROM healthcare_request h1)
@@ -307,15 +308,17 @@ ORDER BY d
 
 LEFT JOIN
 
--- required care check v1
+-- required care check (draft)
 (SELECT f.facility_name
 FROM healthcare_request h, facilities f
--- required care LIKE facility name (i.e. name contains the speciality, or hospital for needed emergency services)
-WHERE h.required_care LIKE CONCAT('%', f.facility_name, '%')
-  OR (h.required_care LIKE '%urgent%' AND f.facility_type = 'Hospital' AND f.emergency_services)
+-- required care is similar to facility name (i.e. name contains the speciality?)
+WHERE h.requested_at <= ALL(SELECT h1.requested_at FROM healthcare_request h1) AND (h.required_care LIKE CONCAT('%', f.facility_name, '%')
+  OR (h.required_care LIKE '%urgent%' AND f.facility_type = 'Hospital' AND f.emergency_services))
 ) as tmp2
 
 ON tmp1.facility_name = tmp2.facility_name
+-- to count facility_name appearances
+-- TODO: use facility_id instead? does same facility_name appear in reasonable max_distance?
 GROUP BY tmp1.facility_name, tmp1.d
 ORDER BY num_prefs_met DESC, tmp1.d;
   
