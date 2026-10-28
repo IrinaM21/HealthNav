@@ -322,6 +322,7 @@ ON tmp1.facility_name = tmp2.facility_name
 GROUP BY tmp1.facility_name, tmp1.d
 ORDER BY num_prefs_met DESC, tmp1.d;
 ```
+![top 15 rows of results ^](./rec_list_1.png)
 ```
 SELECT r.facility_name, r.num_prefs_met, ROUND(r.d, 1) AS distance_miles,
        COUNT(v.visit_id) AS active_visits, COUNT(v.visit_id) * 15 AS est_wait_minutes
@@ -333,7 +334,6 @@ LEFT JOIN visit_log v IGNORE INDEX (allocation_id, idx_visit_alloc_st)
 GROUP BY r.facility_name, r.num_prefs_met, r.d
 ORDER BY r.num_prefs_met DESC, r.d;
 ```
-![top 15 rows of results](./rec_list_1.png)
 
 ## Part 2
 
