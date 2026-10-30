@@ -378,5 +378,29 @@ To evaluate the effects of indexing on query performance, I tested indexes on fa
 #### Get Recommendation List: `LEFT JOIN` + `GROUP BY`
 #### Wait Time per Recommended Facility: `JOIN` + `GROUP BY`
 
+![Baseline EXPLAIN ANALYZE](baseline_wait_time.png)
 
+### Index 1: `idx_p2_fac_name` on `facilities(facility_name)`
+![Index 1 EXPLAIN ANALYZE](wait_time_first_index.png)
+
+### Index 2: `idx_p2_alloc_fac` on `allocations(facility_id)`
+![Index 2 EXPLAIN ANALYZE](wait_time_second_index.png)
+
+### Index 3: `idx_p2_visit_alloc_st` on `visit_log(allocation_id, status)`
+![Index 3 EXPLAIN ANALYZE](wait_time_third_index.png)
+
+| Run | Index tested | Cost | Change vs. baseline |
+|---|---|---|---|
+| 0 | None (baseline) | 103e+6 | n/a |
+| 1 | `facilities(facility_name)` | 311e+9 | Higher |
+| 2 | `allocations(facility_id)` | 20.7e+6 | About 80% lower |
+| 3 | `visit_log(allocation_id, status)` | 13.1e+9 | Higher |
+
+We ran `EXPLAIN ANALYZE` on the wait-time query, which joins the `rec_list` view to `facilities`, `allocations` and `visit_log`. Each index was tested alone and dropped afterwards, with all other indexes hidden using `IGNORE INDEX`. We compare the query cost (the first `cost=` under the Sort/Aggregate nodes) and not the time, since time varies between runs.
+
+We selected the index on `allocations(facility_id)`. It is the only index that lowered the cost (about 80%). `facility_id` is a foreign key used in a join condition, and it is not a primary key, so it fits the indexing guidelines. Without the index, MySQL joined `allocations` by building a hash table over the whole table. With the index, MySQL looks up each facility's allocations directly, which is cheaper.
+
+The other two indexes raised the cost. `facilities(facility_name)` and `visit_log(allocation_id, status)` both changed the plan from a hash join to a nested loop, where MySQL does one index lookup for every row coming from the `rec_list` view. MySQL has no accurate row count for the view and overestimates how many rows it returns, so it multiplies that inflated number by the cost of each lookup and reports a very high cost.
+
+Most of the cost in the query comes from inside the `rec_list` view: computing `ST_Distance_Sphere` for every facility and matching names with `LIKE '%name%'`. This part is the same in every run, and a B-tree index cannot reduce it, so the indexes only change the smaller join portion of the query. Finally, `visit_log(allocation_id, status)` gives no benefit in any case, because `allocation_id` already has a unique index, so MySQL could already find visits by allocation quickly.
 
