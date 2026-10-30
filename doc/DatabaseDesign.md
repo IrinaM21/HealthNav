@@ -463,12 +463,17 @@ Baseline: no indexing
 1) index on health.facilities(facility_name)
 ![first_index_command](./command-index1-reclist.png)
 ![first_index_results](./results-index1-reclist.png)
+The top-level cost dropped from about 79.1e+9 to 21.6e+6. The full scan of facilities and the inner hash join to produce the required_care preference match were replaced by a nested loop with an index lookup on facility_name.
 2) index on health.heathcare_request(requested_at)
 ![second_index_command](./command-index2-reclist.png)
 ![second_index_results](./results-index2-reclist.png)
+The cost stayed at around 79.1e+9, although full table scans were replaced with index lookups on healthcare request's request_id. This is because the cost is dominated by the top-level cross joins for the two preference conditions joining facilities and healthcare_requests, rather than the scan for the earliest healthcare request: healthcare_requests is relatively small (50 rows, compared to 21908).
 3) index on health.facilities(longitude)
 ![third_index_command](./command-index3-reclist.png)
 ![third_index_results](./results-index3-reclist.png)
+The cost stayed at around 79.1e+9, although full table scans were replaced with index lookups on healthcare request's request_id. This is because the cost is dominated by the top-level cross joins for the two preference conditions joining facilities and healthcare_requests, rather than the distance calculations, which require longitude lookup.
+
+Final choice: Keep index on health.facilities(facility_name) since it gave the lowest cost when isolated. 
 
 #### Wait Time per Recommended Facility: `JOIN` + `GROUP BY`
 
