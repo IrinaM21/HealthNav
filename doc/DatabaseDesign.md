@@ -345,20 +345,19 @@ ORDER BY num_prefs_met DESC, tmp1.d;
 ```
 ![top 15 rows of results ^](./rec_list_1.png)
 
-#### Wait Time per Recommended Facility: `LEFT JOIN` + `GROUP BY`
+#### Wait Time Per Recommended Facility: `JOIN` + `GROUP BY`
 
-The below query calculates estimated waiting times for recommended facilities based on active visits (15 minutes per visit). The query output is sorted by active visits in descending order for demonstration, whereas the actual application uses ascending order to prioritize facilities with shorter waiting times.
+The below query calculates estimated waiting times for recommended facilities based on active visits (assume 15 minutes per visit, for now). The query output is sorted by active visits in descending order for demonstration, whereas the actual application uses ascending order to prioritize facilities with shorter waiting times.
 ```
-SELECT r.facility_name, r.num_prefs_met, ROUND(r.d, 1) AS distance_miles,
-       COUNT(v.visit_id) AS active_visits, COUNT(v.visit_id) * 15 AS est_wait_minutes
+SELECT DISTINCT r.facility_name, r.num_prefs_met, ROUND(r.d, 1) AS distance_miles, COUNT(v.visit_id) AS active_visits, COUNT(v.visit_id) * 15 AS est_wait_minutes
 FROM health.rec_list r
-LEFT JOIN allocations a ON a.facility_id = r.facility_id
-LEFT JOIN visit_log v   ON v.allocation_id = a.allocation_id AND v.status = 'active'
-GROUP BY r.facility_id, r.facility_name, r.num_prefs_met, r.d
-ORDER BY active_visits desc, r.num_prefs_met DESC, r.d
-LIMIT 15;
+JOIN health.facilities f ON f.facility_name = r.facility_name
+JOIN health.allocations a ON a.facility_id = f.id
+JOIN health.visit_log v ON v.allocation_id = a.allocation_id AND v.status = 'active'
+GROUP BY r.facility_name, r.num_prefs_met, distance_miles
+ORDER BY active_visits DESC, r.num_prefs_met DESC, distance_miles;
 ```
-![top 15 rows of wait time ^](./wait_time.png)
+![top 15 rows of wait time ^](./wait_time_v2.png)
 
 ## Part 2
 
@@ -377,7 +376,7 @@ To evaluate the effects of indexing on query performance, I tested indexes on fa
 
 #### Filter Facilities: `subquery` + `EXCEPT`
 #### Get Recommendation List: `LEFT JOIN` + `GROUP BY`
-#### Wait Time per Recommended Facility: `LEFT JOIN` + `GROUP BY`
+#### Wait Time per Recommended Facility: `JOIN` + `GROUP BY`
 
 
 
