@@ -364,6 +364,17 @@ LIMIT 15;
 
 ### EXPLAIN ANALYZE + INDEXING
 #### Combine Hospital Info: `JOIN` + `GROUP BY`
+1) create index facility_names on health.general_hospital_info(facility_name);
+![first_index_results](./first_index_design1.png)
+2) create index addresses_location on health.general_hospital_info(address);
+![second_index_results](./second_index_design1.png)
+3) create index facility_names on health.timely_effective_care(facility_name);
+![third_index_results](./third_index_design1.png)
+
+This advanced query joins the general_hospital_info table with the timely_effective_care table using facility_id. The general hospital information table contains facility details, such as the facility name, address, zip code, emergency services availability, and overall hospital rating. The timely effective care table contains hospital care quality measures. Combining these datasets will help us identify and filter hospitals that include only facilities that have a corresponding record in the care quality dataset. This helps establish which hospitals have care quality information available, supporting our application’s goal to provide users with relevant information and hospitals that will meet their needs. The results of this query will then be joined with other hospital information containing additional attributes before being combined with the healthcare center records using a UNION to create our unified facilities table.
+
+To evaluate the effects of indexing on query performance, I tested indexes on facility_name and address in the general_hospital_info table and facility_name in the timely_effective_care table. I used EXPLAIN ANALYZE to measure query performance after each indexing design. The estimated cost for each index design remains to be 30,006. This suggests that the tested indexes did not reduce the estimated work required by the query. One possible explanation is how the query joins the tables using facility_id and does not filter records using any of the indexed attributes. This then results in those indexed attributes not downgrading or improving the cost performance in this query. In all, the cost of 30,006 is the best we can get with the index designs we tested out. 
+
 #### Filter Facilities: `subquery` + `EXCEPT`
 #### Get Recommendation List: `LEFT JOIN` + `GROUP BY`
 #### Wait Time per Recommended Facility: `LEFT JOIN` + `GROUP BY`
