@@ -228,6 +228,7 @@ The following screenshot shows the exact number of records in each database tabl
 ![Database Row Count Verification](counts_tables.png)
 
 ### Advanced Queries
+This advanced query joins the general_hospital_info table with the timely_effective_care table using facility_id. The general hospital information table contains facility details, such as the facility name, address, zip code, emergency services availability, and overall hospital rating. The timely effective care table contains hospital care quality measures. Combining these datasets will help us identify and filter hospitals that include only facilities that have a corresponding record in the care quality dataset. This helps establish which hospitals have care quality information available, supporting our application’s goal to provide users with relevant information and hospitals that will meet their needs. The results of this query will then be joined with other hospital information containing additional attributes before being combined with the healthcare center records using a UNION to create our unified facilities table. 
 ```
 EXPLAIN ANALYZE
   SELECT
@@ -241,6 +242,7 @@ EXPLAIN ANALYZE
   GROUP BY g.facility_id;
   
 ```
+This advanced query returns the facilities that match the facility type that the user requests in their most recent healthcare request and excludes any facility the user already has an active allocation for. The first branch will select every facility whose type appears in the user’s most recent request with a subquery on the maximum requested_at. The second branch joins allocations, facilities, and healthcare_request to find facilities connected to the  user’s active allocations. The EXCEPT set operator removes the second set from the first so that the user is not recommended a facility the user is already at to keep the list free of duplicates before ranking and returning wait time. The nested subqueries on the latest request cannot be replaced by a join because they depend on an aggregate over the whole table. 
 ```
 -- matches user's preferred type that have no current in progress allocation
 -- EXCEPT for set difference, subquery for latest request
@@ -290,6 +292,7 @@ WHERE h2.requested_at >= ALL (SELECT h1.requested_at FROM healthcare_request h1)
 ORDER BY facility_name;
   
 ```
+This advanced query returns the list of available facilities, sorted by the number of preferences matched [0,1,2] in descending order, breaking ties by distance, using GROUP BY and LEFT JOIN. It selects every facility whose distance is within the preferred maximum distance from the heathcare_request currently being allocated (earliest according to timestamp), and every facility which meets the preferred / required type of care (for now, either the requested specialty is in the facility name, or it is a hospital which can provide the requested emergency care). LEFT JOIN combines the two, retaining duplicate facilities and grouping by facility_name and distance per entry, then sorting by COUNT(*) = num_prefs_met in descending order and distance. Finally, the facility names with their distances are returned.
 ```
 -- list of available facilities, sorted by preference match DESC, break ties by distance
 -- Using lat, long to get distance (no GMaps API w/in MySQL)
@@ -308,10 +311,9 @@ FROM
            POINT(h.longitude, h.latitude)
            -- convert from meters to miles
        ) / 1609.344 AS d
--- intended 1 healthcare request x all facilities 
--- (TODO: get the 1 request, integrate w other query filtering on allocations)
 -- use lat, long of h, f zip codes to get distances
 FROM healthcare_request h, facilities f
+-- get 1 healthcare request (earliest - FIFO)
 WHERE h.requested_at <= ALL(SELECT h1.requested_at FROM healthcare_request h1)
       AND h.max_distance >= ST_Distance_Sphere(
           POINT(f.longitude, f.latitude),
@@ -325,7 +327,7 @@ LEFT JOIN
 -- required care check (draft)
 (SELECT f.facility_name
 FROM healthcare_request h, facilities f
--- required care is similar to facility name (i.e. name contains the speciality?)
+-- required care is similar to facility name (i.e. name contains the speciality)
 WHERE h.requested_at <= ALL(SELECT h1.requested_at FROM healthcare_request h1) AND (h.required_care LIKE CONCAT('%', f.facility_name, '%')
   OR (h.required_care LIKE '%urgent%' AND f.facility_type = 'Hospital' AND f.emergency_services))
 ) as tmp2
@@ -338,7 +340,7 @@ ORDER BY num_prefs_met DESC, tmp1.d;
 ```
 ![top 15 rows of results ^](./rec_list_1.png)
 
-Wait Time per Recommended Faciltiy:
+Wait Time per Recommended Facility:
 
 The below query calculates estimated waiting times for recommended facilities based on active visits (15 minutes per visit). The query output is sorted by active visits in descending order for demonstration, whereas the actual application uses ascending order to prioritize facilities with shorter waiting times.
 ```
@@ -355,7 +357,7 @@ LIMIT 15;
 
 ## Part 2
 
-### EXPLAIN ANALYZE - NO INDEXING
+### EXPLAIN ANALYZE + INDEXING
 
 
 
