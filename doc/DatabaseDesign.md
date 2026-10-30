@@ -339,6 +339,7 @@ ORDER BY num_prefs_met DESC, tmp1.d;
 ![top 15 rows of results ^](./rec_list_1.png)
 
 Wait Time per Recommended Faciltiy:
+
 The below query calculates estimated waiting times for recommended facilities based on active visits (15 minutes per visit). The query output is sorted by active visits in descending order for demonstration, whereas the actual application uses ascending order to prioritize facilities with shorter waiting times.
 ```
 SELECT r.facility_name, r.num_prefs_met, ROUND(r.d, 1) AS distance_miles,
