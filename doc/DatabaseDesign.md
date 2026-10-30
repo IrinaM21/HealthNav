@@ -7,7 +7,7 @@ The following screenshot demonstrates a successful connection
 to our Google Cloud SQL MySQL 8.0 instance.
 
 ![GCP MySQL Connection](../doc/gcp_mysql_connection.png)
-### Tables (DDL)
+### Tables and Views(DDL)
 
 ```
 CREATE TABLE 
@@ -192,6 +192,48 @@ health.zip_code (
     CONSTRAINT chk_zip_format CHECK (zip_code REGEXP '^[0-9]{5}$')
 );
   
+```
+```
+CREATE OR REPLACE VIEW health.rec_list AS -- create view using sort_match_amount for wait time adv query)
+SELECT tmp1.facility_name, COUNT(*) as num_prefs_met, tmp1.d
+
+FROM
+-- distance check
+(SELECT f.facility_name,
+      -- using built-in MySQL distance formula (faster + cleaner than haversine by hand)
+      -- calculate in advance so we can sort with it
+       ST_Distance_Sphere(
+           POINT(f.longitude, f.latitude),
+           POINT(h.longitude, h.latitude)
+           -- convert from meters to miles
+       ) / 1609.344 AS d
+-- use lat, long of h, f zip codes to get distances
+FROM healthcare_request h, facilities f
+-- allocated (earliest) healthcare request x facilities
+WHERE h.requested_at <= ALL(SELECT h1.requested_at FROM healthcare_request h1)
+      AND h.max_distance >= ST_Distance_Sphere(
+          POINT(f.longitude, f.latitude),
+          POINT(h.longitude, h.latitude)
+      ) / 1609.344
+ORDER BY d
+) as tmp1
+
+-- keep duplicates for accurate pref match count
+LEFT JOIN
+
+-- required care check (draft)
+(SELECT f.facility_name
+FROM healthcare_request h, facilities f
+WHERE h.requested_at <= ALL(SELECT h1.requested_at FROM healthcare_request h1) AND (h.required_care LIKE 
+-- required care is similar to facility name (i.e. name contains the speciality)
+CONCAT('%', f.facility_name, '%')
+  OR (h.required_care LIKE '%urgent%' AND f.facility_type = 'Hospital' AND f.emergency_services))
+) as tmp2
+
+ON tmp1.facility_name = tmp2.facility_name
+-- to count facility_name appearances
+GROUP BY tmp1.facility_name, tmp1.d
+ORDER BY num_prefs_met DESC, tmp1.d;
 ```
 ```
 CREATE TABLE health.visit_log (
