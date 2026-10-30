@@ -420,6 +420,39 @@ This advanced query joins the general_hospital_info table with the timely_effect
 To evaluate the effects of indexing on query performance, I tested indexes on facility_name and address in the general_hospital_info table and facility_name in the timely_effective_care table. I used EXPLAIN ANALYZE to measure query performance after each indexing design. The estimated cost for each index design remains to be 30,006. This suggests that the tested indexes did not reduce the estimated work required by the query. One possible explanation is how the query joins the tables using facility_id and does not filter records using any of the indexed attributes. This then results in those indexed attributes not downgrading or improving the cost performance in this query. In all, the cost of 30,006 is the best we can get with the index designs we tested out. 
 
 #### Filter Facilities: `subquery` + `EXCEPT`
+
+Baseline(no indexing): 
+<img width="1081" height="288" alt="baseline" src="https://github.com/user-attachments/assets/23c0c511-9e39-4df4-ba46-0d8056c5db80" />
+Top level cost: 1.72e+6
+
+Index 1: idx_fac_type on facilities(facility_type):
+<img width="1437" height="266" alt="index1" src="https://github.com/user-attachments/assets/04e8e177-11f8-4822-9384-c8be55f6c22f" />
+Top level cost: 798910
+
+Index 2: Idx_alloc on allocations(status, requested_id, facility_id)
+<img width="1142" height="299" alt="index2" src="https://github.com/user-attachments/assets/c0f6afbd-fdc9-4818-8f08-7444ffb5cadd" />
+Top level cost: 1.72e+6
+
+Index 3: idx_user_time on healthcare_request(requested_at, user_id, preferred_facility_type):
+<img width="1106" height="300" alt="index3" src="https://github.com/user-attachments/assets/e6d8e1a5-1e6b-4f17-87c0-d9cde30cf041" />
+Top level cost: 315836
+
+Query run: 
+<img width="512" height="380" alt="unnamed-4" src="https://github.com/user-attachments/assets/30ae9f7e-52e3-4888-95ce-1825c874dd8d" />
+
+This advanced query returns the facilities that match the facility type that the user requests in their most recent healthcare request and excludes any facility the user already has an active allocation for. The first branch will select every facility whose type appears in the user’s most recent request with a subquery on the maximum requested_at. The second branch joins allocations, facilities, and healthcare_request to find facilities connected to the  user’s active allocations. The EXCEPT set operator removes the second set from the first so that the user is not recommended a facility the user is already at to keep the list free of duplicates before ranking and returning wait time. The nested subqueries on the latest request cannot be replaced by a join because they depend on an aggregate over the whole table.
+
+
+
+Index 1: idx_fac_type on facilities(facility_type) The cost dropped from about 1.72e+6 to 363,085. The full scan of facilities and the hash join were replace by a nested loop with an index lookup on facility_type. The runtime and number of rows was about the same as the baseline.
+
+Index 2: Idx_alloc on allocations(status, requested_id, facility_id). The cost stayed at around 1.72e+6. The index used the existing request_id index on allocations. The allocation branch has no active rows right now so the branch returns zero rows. The index can't speed up the branch since no user has created any allocations yet.
+
+Index 3: idx_user_time on healthcare_request(requested_at, user_id, preferred_facility_type). The cost dropped from about 1.72e+6 to about 315,836 and the row count dropped from 726,170 to 72,617. The indexing used a hash semijoin and read healthcare_request without a covering inex since all three columns the query needs are in the index. Since the table only has 50 rows the runtime gain is low.
+
+
+Final choice: Keep idx_user_time and idx_fac_type since they gave the lowest cost when isolated. Since allocations are currently empty, the index can not change the cost until there are real active allocations and we can drop idx_alloc.
+
 #### Get Recommendation List: `LEFT JOIN` + `GROUP BY`
 #### Wait Time per Recommended Facility: `JOIN` + `GROUP BY`
 
