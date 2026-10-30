@@ -32,7 +32,7 @@ CREATE TABLE
     latitude DECIMAL(9,6),
     longitude DECIMAL(9,6),
     FOREIGN KEY (user_id) REFERENCES health.user(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (zip_code) REFERENCES health.zip_code(zip_code)
+    FOREIGN KEY (zip_code) REFERENCES health.ZipCode(zip_code)
   );
   
 ```
@@ -58,7 +58,7 @@ health.general_hospital_info (
 	zip_code CHAR(5),
 	emergency_services BOOLEAN,
 	cms_rating INT NULL,
-	FOREIGN KEY (zip_code) REFERENCES health.zip_code(zip_code)
+	FOREIGN KEY (zip_code) REFERENCES health.ZipCode(zip_code)
 );
   
 ```
@@ -134,7 +134,7 @@ health.healthcenters (
   latitude DECIMAL(9,6), 
   longitude DECIMAL(9,6),
   zip_code CHAR(5),
-  FOREIGN KEY (zip_code) REFERENCES health.zip_code(zip_code)
+  FOREIGN KEY (zip_code) REFERENCES health.ZipCode(zip_code)
 ); 
   
 ```
@@ -185,7 +185,7 @@ CREATE TABLE
 ```
 ```
 CREATE TABLE 
-health.zip_code (
+health.ZipCode (
     zip_code  CHAR(5)       PRIMARY KEY,
     city      VARCHAR(100)  NOT NULL,
     state     CHAR(2)       NOT NULL,
@@ -257,15 +257,6 @@ CREATE TABLE health.visit_log (
             OR
             (status = 'completed' AND end_timestamp IS NOT NULL)
         )
-);
-```
-```
-CREATE TABLE 
-health.zip_code (
-    zip_code  CHAR(5)       PRIMARY KEY,
-    city      VARCHAR(100)  NOT NULL,
-    state     CHAR(2)       NOT NULL,
-    CONSTRAINT chk_zip_format CHECK (zip_code REGEXP '^[0-9]{5}$')
 );
 ```
 ## Database Population and Row Count Verification
