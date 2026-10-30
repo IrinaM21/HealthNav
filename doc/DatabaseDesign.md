@@ -1,7 +1,12 @@
 # PT1-Stage 3: Database Design
 
 ## Part 1
+## GCP MySQL Database Connection
 
+The following screenshot demonstrates a successful connection
+to our Google Cloud SQL MySQL 8.0 instance.
+
+![GCP MySQL Connection](../images/gcp_mysql_connection.png)
 ### Tables (DDL)
 
 ```
