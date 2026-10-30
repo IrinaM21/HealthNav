@@ -454,6 +454,22 @@ Index 3: idx_user_time on healthcare_request(requested_at, user_id, preferred_fa
 Final choice: Keep idx_user_time and idx_fac_type since they gave the lowest cost when isolated. Since allocations are currently empty, the index can not change the cost until there are real active allocations and we can drop idx_alloc.
 
 #### Get Recommendation List: `LEFT JOIN` + `GROUP BY`
+
+This advanced query returns the list of available facilities, sorted by the number of preferences matched [0,1,2] in descending order, breaking ties by distance. It selects every facility whose distance is within the preferred maximum distance from the heathcare_request currently being allocated (earliest according to timestamp), and every facility which meets the preferred / required type of care (for now, either the requested specialty is in the facility name, or it is a hospital which can provide the requested emergency care). LEFT JOIN combines the two, retaining duplicate facilities and grouping by facility_name and distance per entry, then sorting by COUNT(*) = num_prefs_met in descending order and distance. Finally, the facility names with their distances are returned.
+
+Baseline: no indexing
+![baseline_command](./command-baseline-reclist.png)
+![baseline_results](./results-baseline-reclist.png)
+1) index on health.facilities(facility_name)
+![first_index_command](./command-index1-reclist.png)
+![first_index_results](./results-index1-reclist.png)
+2) index on health.heathcare_request(requested_at)
+![second_index_command](./command-index2-reclist.png)
+![second_index_results](./results-index2-reclist.png)
+3) index on health.facilities(longitude)
+![third_index_command](./command-index3-reclist.png)
+![third_index_results](./results-index3-reclist.png)
+
 #### Wait Time per Recommended Facility: `JOIN` + `GROUP BY`
 
 ### Baseline (no indexes)
