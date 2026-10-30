@@ -378,6 +378,7 @@ To evaluate the effects of indexing on query performance, I tested indexes on fa
 #### Get Recommendation List: `LEFT JOIN` + `GROUP BY`
 #### Wait Time per Recommended Facility: `JOIN` + `GROUP BY`
 
+### Baseline (no indexes)
 ![Baseline EXPLAIN ANALYZE](baseline_wait_time.png)
 
 ### Index 1: `idx_p2_fac_name` on `facilities(facility_name)`
@@ -391,16 +392,12 @@ To evaluate the effects of indexing on query performance, I tested indexes on fa
 
 | Run | Index tested | Cost | Change vs. baseline |
 |---|---|---|---|
-| 0 | None (baseline) | 103e+6 | n/a |
-| 1 | `facilities(facility_name)` | 311e+9 | Higher |
-| 2 | `allocations(facility_id)` | 20.7e+6 | About 80% lower |
-| 3 | `visit_log(allocation_id, status)` | 13.1e+9 | Higher |
+| 0 | None (baseline) | 65.9e+9 | n/a |
+| 1 | `idx_p2_fac_name` on `facilities(facility_name)` | 34.5e+9 | About 48% lower |
+| 2 | `idx_p2_alloc_fac` on `allocations(facility_id)` | 13.2e+9 | About 80% lower |
+| 3 | `idx_p2_visit_alloc_st` on `visit_log(allocation_id, status)` | 1.32e+9 | About 98% lower |
 
-We ran `EXPLAIN ANALYZE` on the wait-time query, which joins the `rec_list` view to `facilities`, `allocations` and `visit_log`. Each index was tested alone and dropped afterwards, with all other indexes hidden using `IGNORE INDEX`. We compare the query cost (the first `cost=` under the Sort/Aggregate nodes) and not the time, since time varies between runs.
 
-We selected the index on `allocations(facility_id)`. It is the only index that lowered the cost (about 80%). `facility_id` is a foreign key used in a join condition, and it is not a primary key, so it fits the indexing guidelines. Without the index, MySQL joined `allocations` by building a hash table over the whole table. With the index, MySQL looks up each facility's allocations directly, which is cheaper.
+ We selected the index on `visit_log(allocation_id, status)` because it gave the lowest cost, about 98% lower than the baseline. The query looks up each facility's allocations and then each allocation's active visits, so `allocation_id` is the join column and `status = 'active'` is the filter. The index covers both. Without it, MySQL read all of `visit_log` and built a hash table to match visits to allocations. With it, MySQL goes straight to the visit for each allocation and checks the status inside the index, without reading the table. This is the last join in the query, so the saving applies to every row that reaches it, which is why it gave the biggest drop. The index is not on a primary key, and both of its columns appear in the query.
 
-The other two indexes raised the cost. `facilities(facility_name)` and `visit_log(allocation_id, status)` both changed the plan from a hash join to a nested loop, where MySQL does one index lookup for every row coming from the `rec_list` view. MySQL has no accurate row count for the view and overestimates how many rows it returns, so it multiplies that inflated number by the cost of each lookup and reports a very high cost.
-
-Most of the cost in the query comes from inside the `rec_list` view: computing `ST_Distance_Sphere` for every facility and matching names with `LIKE '%name%'`. This part is the same in every run, and a B-tree index cannot reduce it, so the indexes only change the smaller join portion of the query. Finally, `visit_log(allocation_id, status)` gives no benefit in any case, because `allocation_id` already has a unique index, so MySQL could already find visits by allocation quickly.
-
+The other two indexes helped less. `allocations(facility_id)` lowered the cost by about 80%, because it replaced a hash join over the whole `allocations` table with a lookup per facility. `facilities(facility_name)` lowered it by about 48%, the smallest drop, because it only speeds up the join between the `rec_list` view and `facilities`. The rest of the cost is inside the `rec_list` view, which computes `ST_Distance_Sphere` for every facility and matches names with `LIKE '%name%'`. That work is the same in every run, and a B-tree index cannot reduce it, so the indexes can only lower the cost of the joins around the view. This is why no index brings the cost much lower than the view's own cost, and why we chose the single index with the largest drop.
