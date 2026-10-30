@@ -45,7 +45,7 @@ CREATE TABLE
     allocated_at DECIMAL(16,6),
     status VARCHAR(20),
     FOREIGN KEY (request_id) REFERENCES health.healthcare_request(request_id),
-    FOREIGN KEY (facility_id) REFERENCES health.facilities(id)
+    FOREIGN KEY (facility_id) REFERENCES health.facilities(facility_id)
     );
   
 ```
@@ -395,7 +395,7 @@ SELECT r.facility_name, r.num_prefs_met, ROUND(r.d, 1) AS distance_miles,
        COUNT(v.visit_id) AS active_visits, COUNT(v.visit_id) * 15 AS est_wait_minutes
 FROM health.rec_list r
 JOIN facilities f ON f.facility_name = r.facility_name
-LEFT JOIN allocations a ON a.facility_id = f.id
+LEFT JOIN allocations a ON a.facility_id = f.facility_id
 LEFT JOIN visit_log v IGNORE INDEX (allocation_id, idx_visit_alloc_st)
        ON v.allocation_id = a.allocation_id AND v.status = 'active'
 GROUP BY r.facility_name, r.num_prefs_met, r.d
