@@ -402,7 +402,7 @@ GROUP BY r.facility_name, r.num_prefs_met, r.d
 ORDER BY active_visits desc, r.num_prefs_met DESC, r.d
 LIMIT 15;
 ```
-![top 15 rows of wait time ^](./wait_time_v2.png)
+![top 15 rows of wait time ^](./wait_time.png)
 
 ## Part 2
 
