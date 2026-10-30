@@ -6,7 +6,7 @@
 The following screenshot demonstrates a successful connection
 to our Google Cloud SQL MySQL 8.0 instance.
 
-![GCP MySQL Connection](../docs/gcp_mysql_connection.png)
+![GCP MySQL Connection](../doc/gcp_mysql_connection.png)
 ### Tables (DDL)
 
 ```
