@@ -259,6 +259,15 @@ CREATE TABLE health.visit_log (
         )
 );
 ```
+```
+CREATE TABLE 
+health.zip_code (
+    zip_code  CHAR(5)       PRIMARY KEY,
+    city      VARCHAR(100)  NOT NULL,
+    state     CHAR(2)       NOT NULL,
+    CONSTRAINT chk_zip_format CHECK (zip_code REGEXP '^[0-9]{5}$')
+);
+```
 ## Database Population and Row Count Verification
 
 The database consists of 14 tables categorized based on their roles in the application. The main application tables are `facilities`, `ZipCode`, `user`, `healthcare_request`, `allocations`, `visit_log`, and `feedback`. The `facilities` table contains the consolidated healthcare facility dataset, while `ZipCode` provides geographical information to support location-based facility searches. The `user`, `healthcare_request`, `allocations`, `visit_log`, and `feedback` tables support the application's user management and facility allocation workflow. The `timely_effective_care`, `hospitals`, `healthcenters`, `hospital_info`, `hospital_info_care`, and `general_hospital_info` tables were used as source and intermediate datasets during data collection, preprocessing, and consolidation to derive the final `facilities` dataset. Exact row counts were verified using SQL `COUNT(*)` queries, with `ZipCode`, `facilities`, and `user` each containing more than 1,000 records, satisfying the data population requirement.
