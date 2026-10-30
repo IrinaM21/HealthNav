@@ -239,11 +239,12 @@ EXPLAIN ANALYZE
   g.zip_code, 
   g.emergency_services, 
   g.cms_rating
-  FROM health.general_hospital_info g INNER JOIN health.timely_effective_care t ON (g.facility_id = t.facility_id)
+  FROM health.general_hospital_info g JOIN health.timely_effective_care t ON (g.facility_id = t.facility_id)
   GROUP BY g.facility_id;
   
 
 ```
+![top 15 rows of results](./hospital_info.png)
 #### Filter Facilities: `subquery` + `EXCEPT`
 This advanced query returns the facilities that match the facility type that the user requests in their most recent healthcare request and excludes any facility the user already has an active allocation for. The first branch will select every facility whose type appears in the user’s most recent request with a subquery on the maximum requested_at. The second branch joins allocations, facilities, and healthcare_request to find facilities connected to the  user’s active allocations. The EXCEPT set operator removes the second set from the first so that the user is not recommended a facility the user is already at to keep the list free of duplicates before ranking and returning wait time. The nested subqueries on the latest request cannot be replaced by a join because they depend on an aggregate over the whole table. 
 ```
