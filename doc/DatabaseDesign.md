@@ -408,6 +408,9 @@ LIMIT 15;
 
 ### EXPLAIN ANALYZE + INDEXING
 #### Combine Hospital Info: `JOIN` + `GROUP BY`
+
+Without no indexing (original results):
+![no_indexing_results](./original_no_indexing.png)
 1) create index facility_names on health.general_hospital_info(facility_name);
 ![first_index_results](./first_index_design1.png)
 2) create index addresses_location on health.general_hospital_info(address);
