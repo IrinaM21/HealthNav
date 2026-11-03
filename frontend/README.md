@@ -11,12 +11,46 @@ Streamlit UI connecting to GCP (`db-fa26.health`)
 
 ## 0 - Setup
 
-Run from the repo root:
+`https://github.com/cs411-alawini` uses SSO, to `git clone`:
+
+1. generate SSH key
+In your terminal (i.e. in VS Code), run
+
+```bash
+ssh-keygen -t ed25519 -C "your_github_email"
+```
+
+2. copy to clipboard
+
+```bash
+pbcopy < chosen_path/.ssh/id_ed25519.pub
+```
+
+3. cache in memory
+
+```bash
+ssh-add chosen_path/.ssh/id_ed25519
+```
+
+4. add the ssh key to github
+
+github > settings > SSH and GPG keys > New SSH Key
+Paste the copied key into Key textbox
+
+5. "configure SSO" for the key: select cs411-alawini
+
+6. clone
+
+git clone https://github.com/cs411-alawini/fa26-cs411-team072-Team072.git
+
+(may need to erase cached github credential)
+
+7. run from the repo root:
 
 ```bash
 python3 -m venv 411venv
 source 411venv/bin/activate
-pip install -r frontend/requirements.txt
+pip3 install -r frontend/requirements.txt
 ```
 
 ## 1 - Credentials
