@@ -2,6 +2,8 @@
 
 Streamlit UI connecting to GCP (`db-fa26.health`)
 
+![stage 4 checkpoint 1](../doc/stage4-chkpt.png)
+
 ## Contents
 - [0 - Setup](#0---setup)
 - [1 - Credentials](#1---credentials)
