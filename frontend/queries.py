@@ -9,6 +9,12 @@ queries = {}
 
 # --------------------------------------------------------------------------
 
+# Get an existing user, for sign-in
+queries["sign_in"] = "SELECT user_id, email FROM user WHERE user.email = %s AND user.password_hash = %s LIMIT 1;"
+
+# Create a new user with the given user id, email, and password
+queries["sign_up"] = "INSERT INTO user (user_id, email, password_hash) VALUES (%s, %s, %s)"
+
 # Get the latest request of the user given
 queries["user_latest_req"] = "SELECT * FROM healthcare_request WHERE user_id = %s ORDER BY requested_at DESC LIMIT 1;"
 

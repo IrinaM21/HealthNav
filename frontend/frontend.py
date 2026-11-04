@@ -21,22 +21,19 @@ from utils import to_df, hash_password, fmt_ts, MINUTES_PER_VISIT, METERS_PER_MI
 from auth import sidebar_auth
 
 # --------------------------------------------------------------------------
-# App starts here!
+# Requests & recommendations - helpers
 # --------------------------------------------------------------------------
 
-st.set_page_config(page_title="HealthNav", page_icon="🏥", layout="wide")
-
-
-# --------------------------------------------------------------------------
-# Requests & recommendations
-# --------------------------------------------------------------------------
-
+# get the user's latest request (for use in recommendations, allocations)
 def latest_request(user_id):
     return query_one(
         queries["user_latest_req"],
         (user_id,),
     )
 
+# get limit # (from select box) of recommended facilities, per user-input healthcare request
+# sorted by descending # preferences (facility type, max distance, required care), distance:
+# facility id, name, type, subtype, address, latitude, longitude, and distance
 def get_recommendations(request_id, limit):
     """
     Get Recommendation List advanced query 
@@ -45,11 +42,12 @@ def get_recommendations(request_id, limit):
 
     return to_df(query(queries["filtered_rec_list"], (request_id, request_id, request_id, request_id, int(limit))))
 
-
+# get the one (and only one - user cannot be in 2 places @ once) active visit for the user
 def active_visit(user_id):
     return query_one(queries["user_active_visit"], (user_id,))
 
-
+# once the facility is selected from the rec list by user, create an allocation with that facility,
+# then start the visit (create a new visit log)
 def start_visit(request_id, facility_id):
     now = time.time()
     with database() as conn, conn.cursor() as cur:
@@ -57,9 +55,11 @@ def start_visit(request_id, facility_id):
         cur.execute(queries["insert_visit"], (cur.lastrowid, now))
 
 
+# helper function for find care page: user inputs preferences + location (healthcare request),
+# using those recommended facility list is generated + displayed. finally, user selects a facility
+# from the list + the visit starts
 def page_find_care(user):
     st.header("Find care")
-
 
     # TODO Uncomment when empty queries are implemented (see README)
     #if active_visit(user["user_id"]):
@@ -80,16 +80,24 @@ def page_find_care(user):
 
     # if c2.button("Use defaults"):
 
+    # TODO: consider deleting this. streamlit lets us autofill with default values and/or previous
+    # if they exist, so this is more work than necessary for the user
     if st.button("Use defaults"): # TODO delete this when ^ uncommented
         st.session_state.update(f_type="Hospital", f_ins=INSURANCE_OPTIONS[0], f_care="", f_dist=25.0)
 
+    # healthcare request form
     with st.form("request_form"):
         a, b, c = st.columns(3)
         zip_code = a.text_input("ZIP code", max_chars=5, key="f_zip")
         ftype = b.selectbox("Preferred facility type", FACILITY_TYPES, key="f_type")
+        # for now, only active + inactive until we add more detailed insurance data to our database
         insurance = c.selectbox("Insurance status", INSURANCE_OPTIONS, key="f_ins")
         care = a.text_input("Required care (e.g. urgent, pediatric, cancer)", key="f_care")
         max_dist = b.number_input("Max travel distance (miles)", 1.0, 500.0, step=5.0, key="f_dist")
+        # for now, user inputs their coordinates. TODO get user's location i.e. from IP address, autofill
+        # and/or - autofill based on zip code OR make a new home address user attribute
+        # (getting current location is optimal for certain types of care e.g. urgent, but for non-urgent
+        # care requests, it's faster + more accurate to stick to home address)
         with st.expander("Coordinates"):
             o1, o2 = st.columns(2)
             lat_override = o1.number_input("Latitude", value=0.0, format="%.6f")
@@ -97,16 +105,20 @@ def page_find_care(user):
         submitted = st.form_submit_button("Search facilities", type="primary")
 
     if submitted:
+        # validate zip code
         zip_code = zip_code.strip()
         if not (len(zip_code) == 5 and zip_code.isdigit()):
             st.error("Enter a valid 5-digit ZIP code.")
             return
+        # validate coordinates - they must be input for distance calculations to work
         if lat_override or lon_override:
             coords = (lat_override, lon_override)
         else:
             st.error("Please input your coordinates")
             return
+        # save new request's id for easy use later (i.e. for allocations)
         rid = next_id("healthcare_request", "request_id")
+        # TODO implement healthcare_request INSERT
         execute(
             queries["insert_request"],
             (rid, user["user_id"], max_dist, time.time(), zip_code, ftype, insurance,
@@ -114,6 +126,7 @@ def page_find_care(user):
         )
         st.session_state.current_request = rid
 
+    # make sure the current request exists (required to generate recommendations)
     rid = st.session_state.get("current_request")
     if not rid:
         return
@@ -129,6 +142,7 @@ def page_find_care(user):
         return
 
     recs["d"] = recs["d"].round(1)
+    # streamlit visualization of recommended facilities' locations on map
     st.map(recs[["latitude", "longitude"]], size=200)
     st.dataframe(
         recs[["facility_name", "facility_type", "facility_subtype", "address",
@@ -145,6 +159,7 @@ def page_find_care(user):
         },
     )
 
+    # TODO integrate wait time query
     labels = {
         row.id: f"{row.facility_name} — {row.d} mi, ~{int(row.est_wait_minutes)} min wait"
         for row in recs.itertuples()
@@ -154,6 +169,7 @@ def page_find_care(user):
     # add to allocations here
     # add to visit log here ?
 
+    # start a new active visit if there is not an ongoing one
     if st.button("Confirm & Start Visit", type="primary", disabled=active_visit(user["user_id"]) is not None):
         start_visit(rid, int(choice))
         st.session_state.pop("current_request", None)
@@ -162,9 +178,13 @@ def page_find_care(user):
 
 
 # --------------------------------------------------------------------------
-# Visit
+# Visit - helpers
 # --------------------------------------------------------------------------
 
+# feedback form - when a visit ends, rate the recommendations 1-5, option
+# to write details in text box. stored in feedback relation.
+# TODO: feedback INSERT query, double check: health.feedback(comments) constraints / char limit
+# then update below acc (validation)
 def feedback_form():
     """Shown right after a visit ends; allocation id is kept in session state
     since the visit is no longer active on the rerun."""
@@ -186,18 +206,27 @@ def feedback_form():
         st.session_state.pop("feedback_alloc")
         st.rerun()
 
-
+# TODO: integrate visit log, feedback queries (see README)
 def page_my_visit(user):
     st.header("My visit")
+    # if there is an allocation corresponding to completed visit,
+    # display the feedbacak form
     if st.session_state.get("feedback_alloc"):
         feedback_form()
         return
+    
+    # get the currently active visit for the user TODO write corr. INSERT
     visit = active_visit(user["user_id"])
+    
+    # handles no currently active visit
     if not visit:
         st.info("No active visit. Start one from **Find care**.")
         return
 
+    # display for currently active visit:
     st.success("VISIT ACTIVE")
+    # TODO: double check facility_id points to PK facility.id, rather than facility_id
+    # (overlaps between facility_types)
     st.subheader(visit["facility_name"] or f"Facility #{visit['facility_id']}")
     st.write(f"{visit['address'] or ''} {visit['zip_code'] or ''}")
     elapsed = int(time.time() - float(visit["start_timestamp"]))
@@ -205,14 +234,19 @@ def page_my_visit(user):
     st.caption(f"Started {fmt_ts(visit['start_timestamp'])}")
 
     c1, c2, c3 = st.columns(3)
+    # TODO: auto refresh timer, so the user doesn't have to click the button?
+    # tradeoff: could slow down page. user probably will focus on visit, not be on
+    # visit page long enough to refresh it frequently.
     if c1.button("Refresh timer"):
         st.rerun()
+    # end completed visit
     if c2.button("End visit", type="primary"):
         with database() as conn, conn.cursor() as cur:
             cur.execute(queries["complete_visit"], (time.time(), visit["visit_id"]))
             cur.execute(queries["set_allocation_status"], ("completed", visit["allocation_id"]))
         st.session_state.feedback_alloc = visit["allocation_id"]
         st.rerun()
+    # cancel incomplete visit
     if c3.button("Cancel visit"):
         with database() as conn, conn.cursor() as cur:
             cur.execute(queries["delete_visit"], (visit["visit_id"],))
@@ -220,10 +254,12 @@ def page_my_visit(user):
         st.rerun()
 
 # --------------------------------------------------------------------------
-# Main
+# App starts here!
 # --------------------------------------------------------------------------
 
 if __name__ == "__main__":
+    st.set_page_config(page_title="HealthNav", page_icon="🏥", layout="wide")
+    # check for valid user, host, instance connection name (connecting to GCP)
     missing = [v for v in ("DB_USER",) if not os.environ.get(v)]
     if not os.environ.get("DB_HOST") and not os.environ.get("INSTANCE_CONNECTION_NAME"):
         missing.append("DB_HOST or INSTANCE_CONNECTION_NAME")
@@ -231,18 +267,21 @@ if __name__ == "__main__":
         st.error("Missing environment variables: " + ", ".join(missing))
         st.code(__doc__.split("\n\n", 1)[1], language="bash")
         st.stop()
-
+    # attempt to connect
     try:
         user = sidebar_auth()
     except pymysql.MySQLError as e:
         st.error(f"Could not connect to the database: {e}")
         st.stop()
-
+    # navigation
     page = st.sidebar.radio("Navigate", ["Find care", "My visit"])
+    # if user info is not cached, prompt to sign in or up
     if not user:
         st.title("Welcome to HealthNav")
         st.write("Sign in or create an account in the sidebar to find nearby care.")
+    # navigate to find care page if signed in/up
     elif page == "Find care":
         page_find_care(user)
+    # display current visit
     else:
         page_my_visit(user)

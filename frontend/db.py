@@ -8,14 +8,17 @@ from google.cloud.sql.connector import Connector
 from queries import queries
 
 # --------------------------------------------------------------------------
-# Database helpers
+# Database helpers - connect + interface with GCP DB (health)
 # --------------------------------------------------------------------------
 
+# get gcloud Connector (for gcp)
 @st.cache_resource
 def get_cloudsql_connector():
     return Connector()
 
 
+# connect to database health using user-input db username, password, instance connection name (optional)
+# requires export DB_USER=... for at least USER, PASSWORD, HOST
 def _connect():
     database_name = os.environ.get("DB_NAME", "health")
     common = dict(
@@ -53,6 +56,7 @@ def database():
 def query(sql, params=None):
     with database() as conn, conn.cursor() as cur:
         cur.execute(sql, params)
+        # return selected rows as a list of tuples
         return cur.fetchall()
 
 # get one row using the given sql query
@@ -60,12 +64,13 @@ def query_one(sql, params=None):
     rows = query(sql, params)
     return rows[0] if rows else None
 
-# execute (insert only) query
+# execute (insert only) query, return record #
 def execute(sql, params=None):
     with database() as conn, conn.cursor() as cur:
         cur.execute(sql, params)
         return cur.lastrowid
 
+# TODO update when implemented
 def next_id(table, column):
     row = query(queries["next_id"])
     return int(row["nid"])
