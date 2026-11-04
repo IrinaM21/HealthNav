@@ -105,3 +105,6 @@ Each query's parameters (in order) and expected columns are in the comment above
 1. ZIP codes aren't checked before creating a request. A ZIP not in `ZipCode` fails the foreign key with an `IntegrityError` instead of showing an error message.
 2. Add active visits + estimated wait time (`active_visits`, `est_wait_minutes`), based on the wait time advanced query.
 
+## AI Attribution
+
+All database-related code and design decisions are our own, without assistance from AI tools. We leveraged `Claude Opus 5.5` to speed up development of the `streamlit` UI, as the course policy permits. We reviewed all proposed edits against our original system design (see [stage 1](../doc/project_proposal.md), [stage 2](../doc/conceptual_and_logical_database_design.md), and [stage 3](../doc/DatabaseDesign.md)). To demonstrate this, we also added manually-written explanatory comments to the frontend scripts.

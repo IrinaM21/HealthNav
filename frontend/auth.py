@@ -47,6 +47,7 @@ def sidebar_auth():
             elif password != confirm:
                 st.error("Passwords do not match.")
             # only 1 email / account permitted
+            # TODO needs a separate query, sign_in expects two args
             elif query_one(queries["sign_in"], (email,)):
                 st.error("An account with that email already exists.")
             else:
