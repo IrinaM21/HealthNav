@@ -40,15 +40,15 @@ queries["insert_allocation"] = ""
 
 # Start a visit log for a new allocation, with status 'active' (end_timestamp stays NULL).
 # params: (allocation_id, start_timestamp)
-queries["insert_visit"] = ""
+queries["insert_visit"] = "INSERT INTO visit_log (allocation_id, start_timestamp, status) VALUES (%s, %s, 'active');"
 
 # End visit: mark the visit log 'completed' and set its end time.
 # params: (end_timestamp, visit_id)
-queries["complete_visit"] = ""
+queries["complete_visit"] = "UPDATE visit_log SET end_timestamp = %s WHERE visit_id = %s;"
 
 # Cancel visit: remove the visit log row.
 # params: (visit_id)
-queries["delete_visit"] = ""
+queries["delete_visit"] = "DELETE FROM visit_log WHERE visit_id = %s;"
 
 # Update an allocation's status (called with 'completed' on visit end, 'cancelled' on cancel).
 # params: (status, allocation_id)
