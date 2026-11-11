@@ -174,8 +174,7 @@ UNION
 ```
 -- facility_id is not unique after the UNION (hospital facility_ids --> add a surrogate primary key facilities.id
 -- (allocations.facility_id references this column.)
-ALTER TABLE health.facilities
-  ADD COLUMN id INT NOT NULL AUTO_INCREMENT PRIMARY KEY;
+ALTER TABLE health.facilities ADD COLUMN id INT NOT NULL AUTO_INCREMENT PRIMARY KEY;
 ```
 ```
 CREATE TABLE

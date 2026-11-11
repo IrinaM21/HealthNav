@@ -59,18 +59,26 @@ def query(sql, params=None):
         # return selected rows as a list of tuples
         return cur.fetchall()
 
-# get one row using the given sql query
+# get one row or val using the given sql query
 def query_one(sql, params=None):
     rows = query(sql, params)
-    return rows[0] if rows else None
+    try: # if multiple rows (forgot to LIMIT)
+        return rows[0]
+    except: # one val returned
+        return rows
 
 # execute (insert only) query, return record #
 def execute(sql, params=None):
     with database() as conn, conn.cursor() as cur:
         cur.execute(sql, params)
         return cur.lastrowid
+    return None
 
-# TODO update when implemented
-def next_id(table, column):
-    row = query(queries["next_id"])
-    return int(row["nid"])
+# find the next id (for adding new users or healthcare requests)
+def next_id(table):
+    if table == 'user':
+        # query returns dict where attribute is COUNT(col_name)+1, val is what we want
+        id_count_dict = query_one(queries["next_id_user"]) 
+    else:
+        id_count_dict = query_one(queries["next_id_req"])
+    return int(list(id_count_dict.values())[0]) # TODO opt - lazy fix to ^

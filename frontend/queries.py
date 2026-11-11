@@ -18,7 +18,15 @@ queries["sign_up"] = "INSERT INTO user (user_id, email, password_hash) VALUES (%
 # Get the latest request of the user given
 queries["user_latest_req"] = "SELECT * FROM healthcare_request WHERE user_id = %s ORDER BY requested_at DESC LIMIT 1;"
 
-queries["next_id"] = ""
+# On sign up, check if a user with this email exists 
+# (email must be unique, per og design --> check email only, not password)
+queries["user_exists"] = "SELECT 1 FROM user WHERE user.email = %s;"
+
+# answers: when a new record is appended to end, what will be its id?
+# expects int ids which are NOT auto increment. 
+# (we do not need to update those, see insert_allocation)
+queries["next_id_user"] = ""
+queries["next_id_req"] = ""
 
 # Create a new healthcare request from the Find care form.
 # params: (request_id, user_id, max_distance, requested_at, zip_code,

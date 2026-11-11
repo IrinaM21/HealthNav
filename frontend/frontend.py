@@ -26,10 +26,7 @@ from auth import sidebar_auth
 
 # get the user's latest request (for use in recommendations, allocations)
 def latest_request(user_id):
-    return query_one(
-        queries["user_latest_req"],
-        (user_id,),
-    )
+    return query_one(queries["user_latest_req"], (user_id,))
 
 # get limit # (from select box) of recommended facilities, per user-input healthcare request
 # sorted by descending # preferences (facility type, max distance, required care), distance:
@@ -117,7 +114,7 @@ def page_find_care(user):
             st.error("Please input your coordinates")
             return
         # save new request's id for easy use later (i.e. for allocations)
-        rid = next_id("healthcare_request", "request_id")
+        rid = next_id("healthcare_request")
         # TODO implement healthcare_request INSERT
         execute(
             queries["insert_request"],
