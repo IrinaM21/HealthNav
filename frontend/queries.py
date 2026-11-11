@@ -25,8 +25,8 @@ queries["user_exists"] = "SELECT 1 FROM user WHERE user.email = %s;"
 # answers: when a new record is appended to end, what will be its id?
 # expects int ids which are NOT auto increment. 
 # (we do not need to update those, see insert_allocation)
-queries["next_id_user"] = ""
-queries["next_id_req"] = ""
+queries["next_id_user"] = "SELECT COUNT(user_id) + 1 FROM user;"
+queries["next_id_req"] = "SELECT COUNT(request_id) + 1 FROM healthcare_request;"
 
 # Create a new healthcare request from the Find care form.
 # params: (request_id, user_id, max_distance, requested_at, zip_code,
