@@ -172,6 +172,12 @@ UNION
   
 ```
 ```
+-- facility_id is not unique after the UNION (hospital facility_ids --> add a surrogate primary key facilities.id
+-- (allocations.facility_id references this column.)
+ALTER TABLE health.facilities
+  ADD COLUMN id INT NOT NULL AUTO_INCREMENT PRIMARY KEY;
+```
+```
 CREATE TABLE
   health.feedback ( 
     feedback_id INT PRIMARY KEY AUTO_INCREMENT,
@@ -195,7 +201,9 @@ health.ZipCode (
 ```
 ```
 CREATE OR REPLACE VIEW health.rec_list AS -- create view using sort_match_amount for wait time adv query)
-SELECT tmp1.facility_name, COUNT(*) as num_prefs_met, tmp1.d
+-- distance pref is always met (tmp1); +1 only if a required-care match exists in tmp2
+-- (COUNT(*) would count unmatched LEFT JOIN rows as 1)
+SELECT tmp1.facility_name, 1 + (COUNT(tmp2.facility_name) > 0) as num_prefs_met, tmp1.d
 
 FROM
 -- distance check
@@ -298,7 +306,7 @@ This advanced query returns the facilities that match the facility type that the
 -- for our future explain analyze
 EXPLAIN ANALYZE
 
-SELECT f.facility_id, f.facility_name, f.facility_type, f.zip_code
+SELECT f.id, f.facility_name, f.facility_type, f.zip_code
 FROM facilities f
 -- from most recent request
 
@@ -314,11 +322,11 @@ EXCEPT
 
 -- facilities user already has in a actice allocation
 
-SELECT f.facility_id, f.facility_name, f.facility_type, f.zip_code
+SELECT f.id, f.facility_name, f.facility_type, f.zip_code
 FROM allocations a
 -- link each allocation to each facility
  
-JOIN facilities f on a.facility_id = f.facility_id
+JOIN facilities f on a.facility_id = f.id
 
 -- link each allocation back to rest
 -- tells us which user the allocation belongs to

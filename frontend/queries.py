@@ -13,7 +13,7 @@ queries = {}
 queries["sign_in"] = "SELECT user_id, email FROM user WHERE user.email = %s AND user.password_hash = %s LIMIT 1;"
 
 # Create a new user with the given user id, email, and password
-queries["sign_up"] = "INSERT INTO user (user_id, email, password_hash) VALUES (%s, %s, %s)"
+queries["sign_up"] = "INSERT INTO user (user_id, email, password_hash) VALUES (%s, %s, %s);"
 
 # Get the latest request of the user given
 queries["user_latest_req"] = "SELECT * FROM healthcare_request WHERE user_id = %s ORDER BY requested_at DESC LIMIT 1;"
@@ -34,12 +34,12 @@ queries["request_by_id"] = ""
 #          allocation_id, facility_id, facility_name, address, zip_code, facility_type
 queries["user_active_visit"] = ""
 
-# Allocate the selected facility to a request, with status 'active'.
-# params: (request_id, facility_id, allocated_at)
-queries["insert_allocation"] = ""
+# Allocate the selected facility with status 'active'.
+# params: (request_id, facility_id, allocated_at, status)
+queries["insert_allocation"] = "INSERT INTO allocations (request_id, facility_id, allocated_at, status) VALUES (%s, %s, %s, 'active');"
 
 # Start a visit log for a new allocation, with status 'active' (end_timestamp stays NULL).
-# params: (allocation_id, start_timestamp)
+# params: (allocation_id, start_timestamp, status)
 queries["insert_visit"] = "INSERT INTO visit_log (allocation_id, start_timestamp, status) VALUES (%s, %s, 'active');"
 
 # End visit: mark the visit log 'completed' and set its end time.
@@ -52,11 +52,11 @@ queries["delete_visit"] = "DELETE FROM visit_log WHERE visit_id = %s;"
 
 # Update an allocation's status (called with 'completed' on visit end, 'cancelled' on cancel).
 # params: (status, allocation_id)
-queries["set_allocation_status"] = ""
+queries["set_allocation_status"] = "UPDATE allocations SET status = %s WHERE allocation_id = %s;"
 
 # Save feedback submitted after a visit ends.
 # params: (allocation_id, ratings, submitted_at, comments)
-queries["insert_feedback"] = ""
+queries["insert_feedback"] = "INSERT INTO feedback (allocation_id, ratings, submitted_at, comments) VALUES (%s, %s, %s, %s);"
 
 # Combines Filter Facilities and Get Recommendation list.
 # (Simplifies implementation, facilities should be filtered before generating recommendation list anyways)
