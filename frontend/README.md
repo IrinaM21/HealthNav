@@ -89,17 +89,7 @@ streamlit run frontend/frontend.py
 
 ### `queries.py`: empty queries
 Each query's parameters (in order) and expected columns are in the comment above it in `queries.py`.
-1. `queries["next_id"]` Gets the next id (for sign up, making a new healthcare request). Update `next_id(table, column)` in
- `db.py` accordingly.
-2. `queries["insert_request"]` Add the new request to `healthcare_request` (Find care form).
-3. `queries["request_by_id"]` Fetch a single healthcare request (used to show "Why it matched").
 4. `queries["user_active_visit"]` The user's current active visit and its facility. **The Find care page crashes on load until this is filled in.**
-5. `queries["insert_allocation"]` Allocate the selected facility to a request, status `'active'`.
-6. `queries["insert_visit"]` Start a visit log for the new allocation, status `'active'`.
-7. `queries["complete_visit"]` End visit: set the visit log to `'completed'` with an end time.
-8. `queries["delete_visit"]` Cancel visit: remove the visit log row.
-9. `queries["set_allocation_status"]` Set an allocation's status (`'completed'` on end, `'cancelled'` on cancel).
-10. `queries["insert_feedback"]` Save feedback submitted after a visit ends.
 
 ### `frontend.py`
 1. ZIP codes aren't checked before creating a request. A ZIP not in `ZipCode` fails the foreign key with an `IntegrityError` instead of showing an error message.
