@@ -4,7 +4,7 @@ import pymysql
 import streamlit as st
 
 # --------------------------------------------------------------------------
-# Utils
+# import helpers
 # --------------------------------------------------------------------------
 
 # import query strings from queries.py file (edit + store in 1 place)
@@ -12,12 +12,13 @@ import streamlit as st
 # queries -> a dict where key = query name, value = string w SQL
 from queries import queries
 
-# GCP utils
+# GCP + queries
 from db import database, query, query_one, execute, next_id
 
-# misc utils
+# misc
 from utils import to_df, hash_password, fmt_ts, MINUTES_PER_VISIT, METERS_PER_MILE, FACILITY_TYPES, INSURANCE_OPTIONS
 
+# auth
 from auth import sidebar_auth
 
 # --------------------------------------------------------------------------
@@ -41,7 +42,7 @@ def get_recommendations(request_id, limit):
 
 # get the one (and only one - user cannot be in 2 places @ once) active visit for the user
 def active_visit(user_id):
-    return query_one(queries["user_active_visit"], (user_id,))
+    return query_one(queries["user_active_visit"], (user_id))
 
 # once the facility is selected from the rec list by user, create an allocation with that facility,
 # then start the visit (create a new visit log)
@@ -58,7 +59,6 @@ def start_visit(request_id, facility_id):
 def page_find_care(user):
     st.header("Find care")
 
-    # TODO Uncomment when empty queries are implemented (see README)
     #if active_visit(user["user_id"]):
     #    st.info("You have an active visit. Finish or cancel it on the **My Visit** page before starting another.")
 
@@ -212,7 +212,6 @@ def page_my_visit(user):
         feedback_form()
         return
     
-    # get the currently active visit for the user TODO write corr. INSERT
     visit = active_visit(user["user_id"])
     
     # handles no currently active visit

@@ -9,7 +9,7 @@ queries = {}
 
 # --------------------------------------------------------------------------
 
-# Get an existing user, for sign-in
+# Get an existing user, for sign-in. LIMIT 1 just in case (should be unique <- front end validation)
 queries["sign_in"] = "SELECT user_id, email FROM user WHERE user.email = %s AND user.password_hash = %s LIMIT 1;"
 
 # Create a new user with the given user id, email, and password

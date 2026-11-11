@@ -21,16 +21,25 @@ def get_cloudsql_connector():
 # requires export DB_USER=... for at least USER, PASSWORD, HOST
 def _connect():
     database_name = os.environ.get("DB_NAME", "health")
-    common = dict(
-        user=os.environ["DB_USER"],
-        password=os.environ.get("DB_PASSWORD", ""),
-        database=database_name,
-    )
-    instance = os.environ.get("INSTANCE_CONNECTION_NAME")
+    
+    # user, password, database_name needed whether
+    common = {
+        "user":os.environ["DB_USER"],
+        "password":os.environ.get("DB_PASSWORD", ""),
+        "database":database_name
+    }
+
+    instance = os.environ.get("INSTANCE_CONNECTION_NAME") # gcp db id (from console)
+    
+    # we always use this for now (does not need you to expose IP)
     if instance:
         conn = get_cloudsql_connector().connect(instance, "pymysql", **common)
+        # obj to interact with the db. returns query results as dict
         conn.cursorclass = pymysql.cursors.DictCursor
         return conn
+    
+    # TODO: change to built-in st.connection? manages high-level (no more @st.cache_resource, etc)
+    # OR: assert instance?
     return pymysql.connect(
         host=os.environ["DB_HOST"],
         port=int(os.environ.get("DB_PORT", 3306)),
