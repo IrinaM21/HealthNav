@@ -31,11 +31,11 @@ queries["next_id_req"] = "SELECT COUNT(request_id) + 1 FROM healthcare_request;"
 # Create a new healthcare request from the Find care form.
 # params: (request_id, user_id, max_distance, requested_at, zip_code,
 #          preferred_facility_type, insurance_status, required_care, latitude, longitude)
-queries["insert_request"] = ""
+queries["insert_request"] = "INSERT INTO healthcare_request(request_id, user_id, max_distance, requested_at, zip_code, preferred_facility_type, insurance_status, required_care, latitude, longitude) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);" 
 
 # Fetch a single healthcare request (used to show "Why it matched").
 # params: (request_id) -> one row, needs at least: max_distance, preferred_facility_type
-queries["request_by_id"] = ""
+queries["request_by_id"] = "SELECT * FROM healthcare_request WHERE request_id = %s;"
 
 # The user's current active visit, with the facility it's at.
 # params: (user_id) -> at most one row with columns: visit_id, start_timestamp,
