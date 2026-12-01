@@ -38,11 +38,14 @@ def get_recommendations(request_id, limit):
     (combines Filter Facilities and Get Rec List from doc/DatabaseDesign.md)
     """
 
-    return to_df(query(queries["filtered_rec_list"], (request_id, request_id, request_id, request_id, int(limit))))
+    return to_df(query(
+        queries["wait_times"],
+        (request_id, request_id, request_id, request_id, int(limit))
+    ))
 
 # get the one (and only one - user cannot be in 2 places @ once) active visit for the user
 def active_visit(user_id):
-    return query_one(queries["user_active_visit"], (user_id))
+    return query_one(queries["user_active_visit"], (user_id,))
 
 # once the facility is selected from the rec list by user, create an allocation with that facility,
 # then start the visit (create a new visit log)
@@ -104,8 +107,13 @@ def page_find_care(user):
     if submitted:
         # validate zip code
         zip_code = zip_code.strip()
+
         if not (len(zip_code) == 5 and zip_code.isdigit()):
             st.error("Enter a valid 5-digit ZIP code.")
+            return
+
+        if not query_one(queries["validate_zip"], (zip_code,)):
+            st.error("ZIP code not found. Please enter a supported ZIP code.")
             return
         # validate coordinates - they must be input for distance calculations to work
         if lat_override or lon_override:
@@ -138,21 +146,22 @@ def page_find_care(user):
         st.warning("No facilities found within your distance. Try increasing the max distance.")
         return
 
-    recs["d"] = recs["d"].round(1)
+    recs["distance_miles"] = recs["distance_miles"].round(1)
     # streamlit visualization of recommended facilities' locations on map
     st.map(recs[["latitude", "longitude"]], size=200)
     st.dataframe(
         recs[["facility_name", "facility_type", "facility_subtype", "address",
-              "d", "num_prefs_met", "est_wait_minutes"]],
+            "distance_miles", "active_visits", "num_prefs_met", "est_wait_minutes"]],
         hide_index=True,
         column_config={
             "facility_name": "Facility",
             "facility_type": "Type",
             "facility_subtype": "Subtype",
-            "d": "Distance (mi)",
+            "distance_miles": "Distance (mi)",
+            "active_visits": "Active Visits",
             "num_prefs_met": "Prefs met",
-            "address":"Address",
-            "est_wait_minutes":"Est Wait Time (min)" # just 0 returned by rec list for now. get from wait time adv query
+            "address": "Address",
+            "est_wait_minutes": "Est Wait Time (min)"
         },
     )
 
@@ -161,13 +170,26 @@ def page_find_care(user):
         row.id: f"{row.facility_name} — {row.d} mi, ~{int(row.est_wait_minutes)} min wait"
         for row in recs.itertuples()
     }
+
     choice = st.selectbox("Select a facility", list(labels), format_func=labels.get)
     sel = recs[recs["id"] == choice].iloc[0]
     # add to allocations here
     # add to visit log here ?
 
     # start a new active visit if there is not an ongoing one
-    if st.button("Confirm & Start Visit", type="primary", disabled=active_visit(user["user_id"]) is not None):
+    visit = active_visit(user["user_id"])
+
+    if visit:
+        st.info(
+            "You already have an active visit. "
+            "End or cancel it on the My Visit page first."
+        )
+
+    if st.button(
+        "Confirm & Start Visit",
+        type="primary",
+        disabled=bool(visit)
+    ):
         start_visit(rid, int(choice))
         st.session_state.pop("current_request", None)
         st.success(f"Visit started at {sel['facility_name']}. See **My Visit**.")

@@ -26,6 +26,7 @@ queries["user_exists"] = "SELECT 1 FROM user WHERE user.email = %s;"
 # expects int ids which are NOT auto increment. 
 # (we do not need to update those, see insert_allocation)
 queries["next_id_user"] = "SELECT COUNT(user_id) + 1 FROM user;"
+
 queries["next_id_req"] = "SELECT COUNT(request_id) + 1 FROM healthcare_request;"
 
 # Create a new healthcare request from the Find care form.
@@ -40,7 +41,19 @@ queries["request_by_id"] = "SELECT * FROM healthcare_request WHERE request_id = 
 # The user's current active visit, with the facility it's at.
 # params: (user_id) -> at most one row with columns: visit_id, start_timestamp,
 #          allocation_id, facility_id, facility_name, address, zip_code, facility_type
-queries["user_active_visit"] = ""
+queries["user_active_visit"] = """
+    SELECT v.visit_id, v.start_timestamp, a.allocation_id,
+           f.id AS facility_id, f.facility_name, f.address,
+           f.zip_code, f.facility_type
+    FROM visit_log v
+    JOIN allocations a ON v.allocation_id = a.allocation_id
+    JOIN healthcare_request h ON a.request_id = h.request_id
+    JOIN facilities f ON a.facility_id = f.id
+    WHERE h.user_id = %s
+      AND v.status = 'active'
+      AND a.status = 'active'
+    LIMIT 1
+"""
 
 # Allocate the selected facility with status 'active'.
 # params: (request_id, facility_id, allocated_at, status)
@@ -52,7 +65,7 @@ queries["insert_visit"] = "INSERT INTO visit_log (allocation_id, start_timestamp
 
 # End visit: mark the visit log 'completed' and set its end time.
 # params: (end_timestamp, visit_id)
-queries["complete_visit"] = "UPDATE visit_log SET end_timestamp = %s WHERE visit_id = %s;"
+queries["complete_visit"] = "UPDATE visit_log SET end_timestamp = %s, status = 'completed' WHERE visit_id = %s;"
 
 # Cancel visit: remove the visit log row.
 # params: (visit_id)
@@ -297,15 +310,32 @@ waiting times.
 """
 # --------------------------------------------------------------------------
 
+
 queries["wait_times"] = f"""
-    SELECT r.facility_name, r.num_prefs_met, ROUND(r.d, 1) AS distance_miles,
-       COUNT(v.visit_id) AS active_visits, COUNT(v.visit_id) * 15 AS est_wait_minutes
-    FROM health.rec_list r
-    JOIN facilities f ON f.facility_name = r.facility_name
-    LEFT JOIN allocations a ON a.facility_id = f.id
+    SELECT
+        r.id, r.facility_name, r.facility_type, r.facility_subtype,
+        r.address, r.latitude, r.longitude, r.d,
+        ROUND(r.d, 1) AS distance_miles,
+        r.num_prefs_met,
+        COUNT(v.visit_id) AS active_visits,
+        COUNT(v.visit_id) * 15 AS est_wait_minutes
+    FROM (
+        {queries["filtered_rec_list"].rstrip().removesuffix(";")}
+    ) r
+    LEFT JOIN allocations a
+        ON a.facility_id = r.id AND a.status = 'active'
     LEFT JOIN visit_log v IGNORE INDEX (allocation_id, idx_visit_alloc_st)
         ON v.allocation_id = a.allocation_id AND v.status = 'active'
-    GROUP BY r.facility_name, r.num_prefs_met, r.d
-    ORDER BY active_visits desc, r.num_prefs_met DESC, r.d
-    LIMIT 15;
-    """
+    GROUP BY
+        r.id, r.facility_name, r.facility_type, r.facility_subtype,
+        r.address, r.latitude, r.longitude, r.d, r.num_prefs_met
+    ORDER BY active_visits ASC, r.num_prefs_met DESC, r.d
+"""
+
+
+queries["validate_zip"] = """
+    SELECT 1
+    FROM ZipCode
+    WHERE zip_code = %s
+    LIMIT 1;
+"""
