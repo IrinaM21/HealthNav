@@ -52,7 +52,7 @@ queries["insert_visit"] = "INSERT INTO visit_log (allocation_id, start_timestamp
 
 # End visit: mark the visit log 'completed' and set its end time.
 # params: (end_timestamp, visit_id)
-queries["complete_visit"] = "UPDATE visit_log SET end_timestamp = %s WHERE visit_id = %s;"
+queries["complete_visit"] = "UPDATE visit_log SET end_timestamp = %s, status = 'completed' WHERE visit_id = %s;"
 
 # Cancel visit: remove the visit log row.
 # params: (visit_id)
