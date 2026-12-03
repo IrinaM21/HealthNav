@@ -142,11 +142,23 @@ def page_find_care(user):
     st.subheader("Recommendations")
     limit = st.slider("Number of results", 1, 50, 10)
     recs = get_recommendations(rid, limit)
+    waits = get_wait_times(rid, limit)
+
     if recs.empty:
         st.warning("No facilities found within your distance. Try increasing the max distance.")
         return
 
-    recs["distance_miles"] = recs["distance_miles"].round(1)
+    # Merge wait-time information using facility ID
+    recs = recs.merge(
+        waits[["id", "active_visits", "est_wait_minutes"]],
+        on="id",
+        how="left"
+    )
+
+    recs["active_visits"] = recs["active_visits"].fillna(0).astype(int)
+    recs["est_wait_minutes"] = recs["est_wait_minutes"].fillna(0).astype(int)
+    recs["distance_miles"] = recs["d"].round(1)
+
     # streamlit visualization of recommended facilities' locations on map
     st.map(recs[["latitude", "longitude"]], size=200)
     st.dataframe(
@@ -165,7 +177,6 @@ def page_find_care(user):
         },
     )
 
-    # TODO integrate wait time query
     labels = {
         row.id: f"{row.facility_name} — {row.d} mi, ~{int(row.est_wait_minutes)} min wait"
         for row in recs.itertuples()
