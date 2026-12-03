@@ -329,13 +329,12 @@ queries["wait_times"] = f"""
     GROUP BY
         r.id, r.facility_name, r.facility_type, r.facility_subtype,
         r.address, r.latitude, r.longitude, r.d, r.num_prefs_met
-    ORDER BY active_visits ASC, r.num_prefs_met DESC, r.d
-"""
-
+    ORDER BY active_visits ASC, r.num_prefs_met DESC, r.d;
+    """
 
 queries["validate_zip"] = """
     SELECT 1
     FROM ZipCode
     WHERE zip_code = %s
     LIMIT 1;
-"""
+    """

@@ -45,7 +45,7 @@ def get_wait_times(request_id, limit):
 
 # get the one (and only one - user cannot be in 2 places @ once) active visit for the user
 def active_visit(user_id):
-    return query_one(queries["user_active_visit"], (user_id,))
+    return query_one(queries["user_active_visit"], (user_id))
 
 # once the facility is selected from the rec list by user, create an allocation with that facility,
 # then start the visit (create a new visit log)
@@ -62,82 +62,72 @@ def start_visit(request_id, facility_id):
 def page_find_care(user):
     st.header("Find care")
 
-    #if active_visit(user["user_id"]):
-    #    st.info("You have an active visit. Finish or cancel it on the **My Visit** page before starting another.")
+    # start a new active visit if there is not an ongoing one
+    visit = active_visit(user["user_id"])
+    if visit:
+        st.info("You have an active visit. Finish or cancel it on the **My Visit** page before starting another.")
 
-    # prev = latest_request(user["user_id"])
-    # for k, v in dict(f_zip="", f_type="Hospital", f_ins=INSURANCE_OPTIONS[0], f_care="", f_dist=25.0).items():
-    #     st.session_state.setdefault(k, v)
-    # c1, c2 = st.columns([1, 5])
-    # if c1.button("Reuse previous request", disabled=prev is None):
-    #     st.session_state.update(
-    #         f_zip=prev["zip_code"],
-    #         f_type=prev["preferred_facility_type"] or FACILITY_TYPES[0],
-    #         f_ins=prev["insurance_status"] or INSURANCE_OPTIONS[0],
-    #         f_care=prev["required_care"] or "",
-    #         f_dist=float(prev["max_distance"] or 25),
-    #     )
+    else:
+        # TODO: consider deleting this. streamlit lets us autofill with default values and/or previous
+        # if they exist, so this is more work than necessary for the user
+        if st.button("Use defaults"): # TODO delete this when ^ uncommented
+            st.session_state.update(f_type="Hospital", f_ins=INSURANCE_OPTIONS[0], f_care="", f_dist=25.0)
 
-    # if c2.button("Use defaults"):
+        # healthcare request form
+        with st.form("request_form"):
+            a, b, c = st.columns(3)
+            zip_code = a.text_input("ZIP code", max_chars=5, key="f_zip")
+            ftype = b.selectbox("Preferred facility type", FACILITY_TYPES, key="f_type")
+            # for now, only active + inactive until we add more detailed insurance data to our database
+            insurance = c.selectbox("Insurance status", INSURANCE_OPTIONS, key="f_ins")
+            care = a.text_input("Required care (e.g. urgent, pediatric, cancer)", key="f_care")
+            max_dist = b.number_input("Max travel distance (miles)", 1.0, 500.0, step=5.0, key="f_dist")
+            # for now, user inputs their coordinates. TODO get user's location i.e. from IP address, autofill
+            # and/or - autofill based on zip code OR make a new home address user attribute
+            # (getting current location is optimal for certain types of care e.g. urgent, but for non-urgent
+            # care requests, it's faster + more accurate to stick to home address)
+            with st.expander("Coordinates"):
+                o1, o2 = st.columns(2)
+                lat_override = o1.number_input("Latitude", value=0.0, format="%.6f")
+                lon_override = o2.number_input("Longitude", value=0.0, format="%.6f")
+            submitted = st.form_submit_button("Search facilities", type="primary")
 
-    # TODO: consider deleting this. streamlit lets us autofill with default values and/or previous
-    # if they exist, so this is more work than necessary for the user
-    if st.button("Use defaults"): # TODO delete this when ^ uncommented
-        st.session_state.update(f_type="Hospital", f_ins=INSURANCE_OPTIONS[0], f_care="", f_dist=25.0)
+        if submitted:
+            # validate zip code
+            zip_code = zip_code.strip()
 
-    # healthcare request form
-    with st.form("request_form"):
-        a, b, c = st.columns(3)
-        zip_code = a.text_input("ZIP code", max_chars=5, key="f_zip")
-        ftype = b.selectbox("Preferred facility type", FACILITY_TYPES, key="f_type")
-        # for now, only active + inactive until we add more detailed insurance data to our database
-        insurance = c.selectbox("Insurance status", INSURANCE_OPTIONS, key="f_ins")
-        care = a.text_input("Required care (e.g. urgent, pediatric, cancer)", key="f_care")
-        max_dist = b.number_input("Max travel distance (miles)", 1.0, 500.0, step=5.0, key="f_dist")
-        # for now, user inputs their coordinates. TODO get user's location i.e. from IP address, autofill
-        # and/or - autofill based on zip code OR make a new home address user attribute
-        # (getting current location is optimal for certain types of care e.g. urgent, but for non-urgent
-        # care requests, it's faster + more accurate to stick to home address)
-        with st.expander("Coordinates"):
-            o1, o2 = st.columns(2)
-            lat_override = o1.number_input("Latitude", value=0.0, format="%.6f")
-            lon_override = o2.number_input("Longitude", value=0.0, format="%.6f")
-        submitted = st.form_submit_button("Search facilities", type="primary")
+            if not (len(zip_code) == 5 and zip_code.isdigit()):
+                st.error("Enter a valid 5-digit ZIP code.")
+                return
 
-    if submitted:
-        # validate zip code
-        zip_code = zip_code.strip()
+            # handled by stored procedure in GCP (req for Stage 4.2) 
+            # if not query_one(queries["validate_zip"], (zip_code,)):
+            #     st.error("ZIP code not found. Please enter a supported ZIP code.")
+            #     return
 
-        if not (len(zip_code) == 5 and zip_code.isdigit()):
-            st.error("Enter a valid 5-digit ZIP code.")
+            # validate coordinates - they must be input for distance calculations to work
+            if lat_override or lon_override:
+                coords = (lat_override, lon_override)
+            else:
+                st.error("Please input your coordinates")
+                return
+            # save new request's id for easy use later (i.e. for allocations)
+            rid = next_id("healthcare_request")
+            # TODO implement healthcare_request INSERT
+            execute(
+                queries["insert_request"],
+                (rid, user["user_id"], max_dist, time.time(), zip_code, ftype, insurance,
+                care.strip(), coords[0], coords[1]),
+            )
+            st.session_state.current_request = rid
+
+        # make sure the current request exists (required to generate recommendations)
+        rid = st.session_state.get("current_request")
+        if not rid:
             return
-
-        if not query_one(queries["validate_zip"], (zip_code,)):
-            st.error("ZIP code not found. Please enter a supported ZIP code.")
+        req = query_one(queries["request_by_id"], (rid,))
+        if not req:
             return
-        # validate coordinates - they must be input for distance calculations to work
-        if lat_override or lon_override:
-            coords = (lat_override, lon_override)
-        else:
-            st.error("Please input your coordinates")
-            return
-        # save new request's id for easy use later (i.e. for allocations)
-        rid = next_id("healthcare_request")
-        # TODO implement healthcare_request INSERT
-        execute(
-            queries["insert_request"],
-            (rid, user["user_id"], max_dist, time.time(), zip_code, ftype, insurance,
-             care.strip(), coords[0], coords[1]),
-        )
-        st.session_state.current_request = rid
-
-    # make sure the current request exists (required to generate recommendations)
-    rid = st.session_state.get("current_request")
-    if not rid:
-        return
-    req = query_one(queries["request_by_id"], (rid,))
-    if not req:
-        return
 
     st.subheader("Recommendations")
     limit = st.slider("Number of results", 1, 50, 10)
@@ -182,29 +172,18 @@ def page_find_care(user):
         for row in recs.itertuples()
     }
 
-    choice = st.selectbox("Select a facility", list(labels), format_func=labels.get)
-    sel = recs[recs["id"] == choice].iloc[0]
-    # add to allocations here
-    # add to visit log here ?
+        choice = st.selectbox("Select a facility", list(labels), format_func=labels.get)
+        sel = recs[recs["id"] == choice].iloc[0]
 
-    # start a new active visit if there is not an ongoing one
-    visit = active_visit(user["user_id"])
-
-    if visit:
-        st.info(
-            "You already have an active visit. "
-            "End or cancel it on the My Visit page first."
-        )
-
-    if st.button(
-        "Confirm & Start Visit",
-        type="primary",
-        disabled=bool(visit)
-    ):
-        start_visit(rid, int(choice))
-        st.session_state.pop("current_request", None)
-        st.success(f"Visit started at {sel['facility_name']}. See **My Visit**.")
-        st.rerun()
+        if st.button(
+            "Confirm & Start Visit",
+            type="primary",
+            disabled=bool(visit)
+        ):
+            start_visit(rid, int(choice))
+            st.session_state.pop("current_request", None)
+            st.success(f"Visit started at {sel['facility_name']}. See **My Visit**.")
+            st.rerun()
 
 
 # --------------------------------------------------------------------------
