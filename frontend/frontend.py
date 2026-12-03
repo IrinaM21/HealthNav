@@ -37,11 +37,11 @@ def get_recommendations(request_id, limit):
     Get Recommendation List advanced query 
     (combines Filter Facilities and Get Rec List from doc/DatabaseDesign.md)
     """
+    return to_df(query(queries["filtered_rec_list"], (request_id, request_id, request_id, request_id, int(limit))))
 
-    return to_df(query(
-        queries["wait_times"],
-        (request_id, request_id, request_id, request_id, int(limit))
-    ))
+
+def get_wait_times(request_id, limit):
+    return to_df(query(queries["wait_times"],(request_id, request_id, request_id, request_id, int(limit))))
 
 # get the one (and only one - user cannot be in 2 places @ once) active visit for the user
 def active_visit(user_id):
