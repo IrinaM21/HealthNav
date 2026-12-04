@@ -111,14 +111,21 @@ def page_find_care(user):
             else:
                 st.error("Please input your coordinates")
                 return
-            # save new request's id for easy use later (i.e. for allocations)
+                
             rid = next_id("healthcare_request")
-            # TODO implement healthcare_request INSERT
-            execute(
-                queries["insert_request"],
-                (rid, user["user_id"], max_dist, time.time(), zip_code, ftype, insurance,
-                care.strip(), coords[0], coords[1]),
-            )
+            requested_at = time.time()
+            with database() as conn, conn.cursor() as cur:
+                cur.execute(
+                    queries["request_and_recommend"],
+                    (rid,user["user_id"],max_dist, zip_code, ftype, insurance, care.strip(),coords[0], coords[1], requested_at,),)
+                first_row = cur.fetchone()
+                while cur.nextset():
+                    cur.fetchall()
+
+            if first_row and "message" in first_row:
+                st.error(first_row["message"])
+                return
+
             st.session_state.current_request = rid
 
         # make sure the current request exists (required to generate recommendations)
