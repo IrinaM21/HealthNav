@@ -84,9 +84,55 @@ queries["set_allocation_status"] = "UPDATE allocations SET status = %s WHERE all
 # params: (allocation_id, ratings, submitted_at, comments)
 queries["insert_feedback"] = "INSERT INTO feedback (allocation_id, ratings, submitted_at, comments) VALUES (%s, %s, %s, %s);"
 
+# advanced database feature (Stage 4.2): safe concurrent booking. merges old queries:
+# queries["user_active_visit"], queries["wait_times"], queries["insert_allocation"], queries["insert_visit"]
+# Steps: 
+# (1) Check user's active visits
+# (2) Check the current est wait time ^
+# (3) Create a new allocation and visit only if a) no active visits,
+#     b) wait time under 60 minutes
+# uses dummy table DUAL for conditional (needs select w insert into)
+# uses built-in SQL function LAST_INSERT_ID to simplify visit log insert
+queries["safe_booking"] = """ 
+
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+
+START TRANSACTION;
+
+SET @active_visits = 0
+
+SELECT COUNT(*) INTO @active_visits
+FROM visit_log v
+JOIN allocations a ON v.allocation_id = a.allocation_id
+JOIN healthcare_request h ON a.request_id = h.request_id
+WHERE h.user_id = SELECT(user_id FROM healthcare_request WHERE request_id = %s) AND v.status = 'active' AND a.status = 'active'
+GROUP BY h.user_id
+FOR UPDATE;
+
+SET @current_wait_time = 0
+
+SELECT COUNT(v.visit_id) * 15 INTO @current_wait_time
+FROM facilities f 
+LEFT JOIN allocations a ON a.facility_id = f.id
+LEFT JOIN visit_log v ON v.allocation_id = a.allocation_id
+WHERE v.status = 'active' and f.id = %s
+GROUP BY f.id 
+FOR UPDATE;
+
+INSERT INTO allocations (request_id, facility_id, allocated_at, status)
+SELECT %s, %s, %s, 'active' FROM DUAL
+WHERE @active_visits = 0 and @current_wait_time < 60;
+
+INSERT INTO visit_log (allocation_id, start_timestamp, status)
+SELECT LAST_INSERT_ID(), %s, 'active' FROM DUAL
+WHERE @active_visits = 0 and @current_wait_time < 60;
+
+COMMIT;
+"""
+
 # Combines Filter Facilities and Get Recommendation list.
 # (Simplifies implementation, facilities should be filtered before generating recommendation list anyways)
-queries["filtered_rec_list"] = f"""
+queries["filtered_rec_list"] = """
 SELECT tmp1.id, tmp1.facility_name, tmp1.facility_type, tmp1.facility_subtype, tmp1.address, tmp1.d,
 tmp1.latitude, tmp1.longitude, 
 1+(tmp2.id IS NOT NULL)+(tmp3.id IS NOT NULL) as num_prefs_met, 0 as est_wait_minutes
