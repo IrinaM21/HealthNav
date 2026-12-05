@@ -7,6 +7,18 @@
 ## Trigger
 - Updates allocations after visit log
 - Runs in GCP
+```
+CREATE TRIGGER AllocateTrig
+	AFTER UPDATE ON visit_log
+	FOR EACH ROW
+	BEGIN
+		IF (NEW.status <> OLD.status) AND ((NEW.status = 'completed' OR NEW.status = 'cancelled')) THEN
+			UPDATE allocations
+			SET status = 'completed'
+			WHERE allocation_id = NEW.allocation_id;
+	END IF;
+END;
+```
 
 ## Transaction
 
