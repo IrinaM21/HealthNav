@@ -34,7 +34,7 @@ queries["next_id_req"] = "SELECT COUNT(request_id) + 1 FROM healthcare_request;"
 #          preferred_facility_type, insurance_status, required_care, latitude, longitude)
 queries["insert_request"] = "INSERT INTO healthcare_request(request_id, user_id, max_distance, requested_at, zip_code, preferred_facility_type, insurance_status, required_care, latitude, longitude) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);"
 
-#validates zipcode, insert healthcare request, and return reccemended faciliates through stored procedure
+# Calls stored procedure to validate zipcode, insert healthcare request, and return recommended facilities
 # params: (request_id, user_id, max_distance, zip_code, preferred_facility_type,
 #          insurance_status, required_care, latitude, longitude, requested_at)
 queries["request_and_recommend"] = "CALL sp_request_and_recommend(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s);"
