@@ -1,4 +1,5 @@
 import os
+import time
 from contextlib import contextmanager
 
 import pymysql
@@ -19,6 +20,17 @@ def get_cloudsql_connector():
     return Connector()
 
 
+# app's current UTC offset as MySQL expects it (e.g. CST -> '-06:00')
+# timestamps are stored as unix epoch seconds; fmt_ts displays them in the app's local time, so
+# the db session uses the same offset -> FROM_UNIXTIME (visit history search) matches the display.
+# note: offset is read at connect time, so times from before a DST switch are 1 hr off
+def _utc_offset():
+    secs = time.localtime().tm_gmtoff
+    sign = "+" if secs >= 0 else "-"
+    hours, mins = divmod(abs(secs) // 60, 60)
+    return f"{sign}{hours:02d}:{mins:02d}"
+
+
 # connect to database health using user-input db username, password, instance connection name (optional)
 # requires export DB_USER=... for at least USER, PASSWORD, HOST
 def _connect(multi_statements=False):
@@ -29,7 +41,9 @@ def _connect(multi_statements=False):
         "user": os.environ["DB_USER"],
         "password": os.environ.get("DB_PASSWORD", ""),
         "database": database_name,
-        "client_flag": CLIENT.MULTI_STATEMENTS if multi_statements else 0
+        "client_flag": CLIENT.MULTI_STATEMENTS if multi_statements else 0,
+        # match the db session time zone to the app's (see _utc_offset)
+        "init_command": f"SET time_zone = '{_utc_offset()}'",
     }
 
     instance = os.environ.get("INSTANCE_CONNECTION_NAME") # gcp db id (from console)

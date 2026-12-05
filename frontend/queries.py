@@ -84,6 +84,36 @@ queries["set_allocation_status"] = "UPDATE allocations SET status = %s WHERE all
 # params: (allocation_id, ratings, submitted_at, comments)
 queries["insert_feedback"] = "INSERT INTO feedback (allocation_id, ratings, submitted_at, comments) VALUES (%s, %s, %s, %s);"
 
+# Keyword search over the user's previous visits (Visit history page).
+# blank keyword returns all of the past visits
+# params: (user_id, keyword x10) -> one row per visit with columns: visit_id, facility_name,
+#          facility_type, address, start_timestamp, end_timestamp, status, ratings, comments
+#          (ratings, comments are NULL if no feedback was left)
+# left join feedback, because it's optional
+# convert unix timestamp to str w FROM_UNIXTIME to use start/end time as keywords also
+# ^ using DATE_FORMAT to search effectively, else time is in decimal, which is unintuitive for users
+# order by start_timestamp DESC so active visit (no end yet) at the top, then latest-earliest
+queries["visit_history"] = """
+SELECT v.visit_id, f.facility_name, f.facility_type, f.address, v.start_timestamp, v.end_timestamp, v.status, fe.ratings, fe.comments
+FROM visit_log v
+JOIN allocations a ON v.allocation_id = a.allocation_id
+JOIN healthcare_request h ON a.request_id = h.request_id
+JOIN facilities f ON a.facility_id = f.id
+LEFT JOIN feedback fe ON v.allocation_id = fe.allocation_id
+WHERE user_id = %s AND 
+(visit_id LIKE CONCAT('%%', %s, '%%') 
+OR f.facility_name LIKE CONCAT('%%', %s, '%%')
+OR f.facility_type LIKE CONCAT('%%', %s, '%%')
+OR f.address LIKE CONCAT('%%', %s, '%%')
+OR DATE_FORMAT(FROM_UNIXTIME(v.start_timestamp), '%%Y-%%m-%%d %%H:%%i') LIKE CONCAT('%%', %s, '%%')
+OR DATE_FORMAT(FROM_UNIXTIME(v.end_timestamp), '%%Y-%%m-%%d %%H:%%i') LIKE CONCAT('%%', %s, '%%')
+OR v.status LIKE CONCAT('%%', %s, '%%')
+OR a.status LIKE CONCAT('%%', %s, '%%')
+OR fe.ratings LIKE CONCAT('%%', %s, '%%')
+OR fe.comments LIKE CONCAT('%%', %s, '%%'))
+ORDER BY start_timestamp DESC;
+"""
+
 # advanced database feature (Stage 4.2): safe concurrent booking. merges old queries:
 # queries["user_active_visit"], queries["wait_times"], queries["insert_allocation"], queries["insert_visit"]
 # Steps: 

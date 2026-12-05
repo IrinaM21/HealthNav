@@ -254,6 +254,57 @@ def page_my_visit(user):
         st.rerun()
 
 # --------------------------------------------------------------------------
+# Visit history - helpers
+# --------------------------------------------------------------------------
+
+# keyword search over the user's previous visits (facility, address, feedback, etc. - see
+# queries["visit_history"]). a blank keyword lists every previous visit.
+def page_visit_history(user):
+    st.header("Visit history")
+
+    # visit_history query not written yet -> don't run an empty query
+    if not queries["visit_history"].strip():
+        st.warning("Visit history search isn't available yet.")
+        return
+
+    keyword = st.text_input(
+        "Search your visits",
+        placeholder="e.g. facility name, type, address, or feedback comments",
+    ).strip()
+
+    # keyword search runs in the db (queries["visit_history"])
+    # params: user_id, then the keyword once per %s in the OR'd search conditions (10)
+    rows = query(queries["visit_history"], (user["user_id"],) + (keyword,) * 10)
+
+    if not rows:
+        st.info(f"No visits match \"{keyword}\"." if keyword else "No previous visits yet. Start one from **Find care**.")
+        return
+
+    # timestamps are stored as decimal epoch seconds -> readable dates
+    # (end_timestamp is NULL for an active visit; fmt_ts returns "" for it)
+    for row in rows:
+        row["start_timestamp"] = fmt_ts(row["start_timestamp"])
+        row["end_timestamp"] = fmt_ts(row["end_timestamp"])
+    history = to_df(rows)
+
+    st.caption(f"{len(history)} visit(s)")
+    st.dataframe(
+        history[["facility_name", "facility_type", "address", "start_timestamp",
+                 "end_timestamp", "status", "ratings", "comments"]],
+        hide_index=True,
+        column_config={
+            "facility_name": "Facility",
+            "facility_type": "Type",
+            "address": "Address",
+            "start_timestamp": "Started",
+            "end_timestamp": "Ended",
+            "status": "Status",
+            "ratings": "Rating",
+            "comments": "Feedback",
+        },
+    )
+
+# --------------------------------------------------------------------------
 # App starts here!
 # --------------------------------------------------------------------------
 
@@ -274,7 +325,7 @@ if __name__ == "__main__":
         st.error(f"Could not connect to the database: {e}")
         st.stop()
     # navigation
-    page = st.sidebar.radio("Navigate", ["Find care", "My visit"])
+    page = st.sidebar.radio("Navigate", ["Find care", "My visit", "Visit history"])
     # if user info is not cached, prompt to sign in or up
     if not user:
         st.title("Welcome to HealthNav")
@@ -283,5 +334,8 @@ if __name__ == "__main__":
     elif page == "Find care":
         page_find_care(user)
     # display current visit
-    else:
+    elif page == "My visit":
         page_my_visit(user)
+    # search previous visits
+    else:
+        page_visit_history(user)
