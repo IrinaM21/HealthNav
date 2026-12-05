@@ -93,23 +93,24 @@ queries["insert_feedback"] = "INSERT INTO feedback (allocation_id, ratings, subm
 #     b) wait time under 60 minutes
 # uses dummy table DUAL for conditional (needs select w insert into)
 # uses built-in SQL function LAST_INSERT_ID to simplify visit log insert
+# returns booked (t or f), whether there's an active visit, and current est wait time
 queries["safe_booking"] = """ 
 
 SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
 
 START TRANSACTION;
 
-SET @active_visits = 0
+SET @active_visits = 0;
 
 SELECT COUNT(*) INTO @active_visits
 FROM visit_log v
 JOIN allocations a ON v.allocation_id = a.allocation_id
 JOIN healthcare_request h ON a.request_id = h.request_id
-WHERE h.user_id = SELECT(user_id FROM healthcare_request WHERE request_id = %s) AND v.status = 'active' AND a.status = 'active'
+WHERE h.user_id = (SELECT h1.user_id FROM healthcare_request h1 WHERE h1.request_id = %s) AND v.status = 'active' AND a.status = 'active'
 GROUP BY h.user_id
 FOR UPDATE;
 
-SET @current_wait_time = 0
+SET @current_wait_time = 0;
 
 SELECT COUNT(v.visit_id) * 15 INTO @current_wait_time
 FROM facilities f 
@@ -127,6 +128,8 @@ INSERT INTO visit_log (allocation_id, start_timestamp, status)
 SELECT LAST_INSERT_ID(), %s, 'active' FROM DUAL
 WHERE @active_visits = 0 and @current_wait_time < 60;
 
+SELECT ROW_COUNT() > 0 as booked, @active_visits as active, @current_wait_time as wait;
+
 COMMIT;
 """
 
@@ -135,7 +138,8 @@ COMMIT;
 queries["filtered_rec_list"] = """
 SELECT tmp1.id, tmp1.facility_name, tmp1.facility_type, tmp1.facility_subtype, tmp1.address, tmp1.d,
 tmp1.latitude, tmp1.longitude, 
-1+(tmp2.id IS NOT NULL)+(tmp3.id IS NOT NULL) as num_prefs_met, 0 as est_wait_minutes
+1+(tmp2.id IS NOT NULL)+(tmp3.id IS NOT NULL) as num_prefs_met, COUNT(v.visit_id) AS active_visits, 
+COUNT(v.visit_id) * 15 AS est_wait_minutes
 
 FROM
 (SELECT f.id, f.facility_name, f.facility_type, f.facility_subtype, f.address, f.latitude, f.longitude,
@@ -197,6 +201,9 @@ WHERE h2.request_id = %s)
 
 -- return in order of facility name
 ORDER BY facility_name) as tmp3 ON tmp1.id = tmp3.id
+
+LEFT JOIN allocations a ON a.facility_id = tmp1.id
+LEFT JOIN visit_log v ON v.allocation_id = a.allocation_id AND v.status = 'active'
 
 GROUP BY tmp1.id, tmp1.facility_name, tmp1.facility_type, tmp1.d, tmp1.latitude, tmp1.longitude
 ORDER BY num_prefs_met DESC, tmp1.d
@@ -281,7 +288,8 @@ distances are returned.
 
 queries["rec_list"] = f"""
 
-    SELECT tmp1.facility_name, 1+(tmp2.id IS NOT NULL)+(tmp3.id IS NOT NULL) as num_prefs_met, tmp1.d
+    SELECT tmp1.facility_name, 1+(tmp2.id IS NOT NULL)+(tmp3.id IS NOT NULL) as num_prefs_met, tmp1.d, 
+    0 AS est_wait_mins 
 
     FROM
     (SELECT f.id, f.facility_name, f.facility_type,

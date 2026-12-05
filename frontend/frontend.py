@@ -13,7 +13,7 @@ import streamlit as st
 from queries import queries
 
 # GCP + queries
-from db import database, query, query_one, execute, next_id
+from db import query, query_one, execute, next_id, transaction
 
 # misc
 from utils import to_df, hash_password, fmt_ts, MINUTES_PER_VISIT, METERS_PER_MILE, FACILITY_TYPES, INSURANCE_OPTIONS
@@ -29,31 +29,19 @@ from auth import sidebar_auth
 def latest_request(user_id):
     return query_one(queries["user_latest_req"], (user_id,))
 
-# get limit # (from select box) of recommended facilities, per user-input healthcare request
-# sorted by descending # preferences (facility type, max distance, required care), distance:
-# facility id, name, type, subtype, address, latitude, longitude, and distance
-def get_recommendations(request_id, limit):
-    """
-    Get Recommendation List advanced query 
-    (combines Filter Facilities and Get Rec List from doc/DatabaseDesign.md)
-    """
-    return to_df(query(queries["filtered_rec_list"], (request_id, request_id, request_id, request_id, int(limit))))
-
-
-def get_wait_times(request_id, limit):
-    return to_df(query(queries["wait_times"],(request_id, request_id, request_id, request_id, int(limit))))
-
 # get the one (and only one - user cannot be in 2 places @ once) active visit for the user
 def active_visit(user_id):
     return query_one(queries["user_active_visit"], (user_id))
 
 # once the facility is selected from the rec list by user, create an allocation with that facility,
-# then start the visit (create a new visit log)
+# then start the visit (create a new visit log).
+# safe concurrent booking transaction (Stage 4.2, see queries["safe_booking"]): only books if the
+# user has no active visit and the facility's est. wait is under the limit.
+# returns the transaction's final row: booked (1 if the allocation + visit were created, else 0),
+# active (user's active visit count), wait (facility's est. wait, minutes)
 def start_visit(request_id, facility_id):
     now = time.time()
-    with database() as conn, conn.cursor() as cur:
-        cur.execute(queries["insert_allocation"], (request_id, facility_id, now))
-        cur.execute(queries["insert_visit"], (cur.lastrowid, now))
+    return transaction(queries["safe_booking"], (request_id, facility_id, request_id, facility_id, now, now))
 
 
 # helper function for find care page: user inputs preferences + location (healthcare request),
@@ -114,19 +102,19 @@ def page_find_care(user):
                 
             rid = next_id("healthcare_request")
             requested_at = time.time()
-            with database() as conn, conn.cursor() as cur:
-                cur.execute(
-                    queries["request_and_recommend"],
-                    (rid,user["user_id"],max_dist, zip_code, ftype, insurance, care.strip(),coords[0], coords[1], requested_at,),)
-                first_row = cur.fetchone()
-                while cur.nextset():
-                    cur.fetchall()
+            # stored procedure: validates zip, inserts the request, returns the rec list
+            # (or a single row with an error message, e.g. invalid zip code)
+            rec_rows = query(
+                queries["request_and_recommend"],
+                (rid,user["user_id"],max_dist, zip_code, ftype, insurance, care.strip(),coords[0], coords[1], requested_at,),)
 
-            if first_row and "message" in first_row:
-                st.error(first_row["message"])
+            if rec_rows and "message" in rec_rows[0]:
+                st.error(rec_rows[0]["message"])
                 return
 
             st.session_state.current_request = rid
+            # keep the procedure's rec list across reruns (e.g. when the slider changes)
+            st.session_state.recs = rec_rows
 
         # make sure the current request exists (required to generate recommendations)
         rid = st.session_state.get("current_request")
@@ -136,48 +124,40 @@ def page_find_care(user):
         if not req:
             return
 
-    st.subheader("Recommendations")
-    limit = st.slider("Number of results", 1, 50, 10)
-    recs = get_recommendations(rid, limit)
-    waits = get_wait_times(rid, limit)
+        st.subheader("Recommendations")
+        limit = st.slider("Number of results", 1, 50, 10)
+        # rec list returned by the stored procedure on form submit (kept in session state)
+        # (includes each facility's active visits + est wait time)
+        recs = to_df(st.session_state.get("recs", [])).head(limit)
 
-    if recs.empty:
-        st.warning("No facilities found within your distance. Try increasing the max distance.")
-        return
+        if recs.empty:
+            st.warning("No facilities found within your distance. Try increasing the max distance.")
+            return
 
-    # Merge wait-time information using facility ID
-    recs = recs.merge(
-        waits[["id", "active_visits", "est_wait_minutes"]],
-        on="id",
-        how="left"
-    )
+        recs["distance_miles"] = recs["d"].round(1)
 
-    recs["active_visits"] = recs["active_visits"].fillna(0).astype(int)
-    recs["est_wait_minutes"] = recs["est_wait_minutes"].fillna(0).astype(int)
-    recs["distance_miles"] = recs["d"].round(1)
+        # streamlit visualization of recommended facilities' locations on map
+        st.map(recs[["latitude", "longitude"]], size=200)
+        st.dataframe(
+            recs[["facility_name", "facility_type", "facility_subtype", "address",
+                "distance_miles", "active_visits", "num_prefs_met", "est_wait_minutes"]],
+            hide_index=True,
+            column_config={
+                "facility_name": "Facility",
+                "facility_type": "Type",
+                "facility_subtype": "Subtype",
+                "distance_miles": "Distance (mi)",
+                "active_visits": "Active Visits",
+                "num_prefs_met": "Prefs met",
+                "address": "Address",
+                "est_wait_minutes": "Est Wait Time (min)"
+            },
+        )
 
-    # streamlit visualization of recommended facilities' locations on map
-    st.map(recs[["latitude", "longitude"]], size=200)
-    st.dataframe(
-        recs[["facility_name", "facility_type", "facility_subtype", "address",
-            "distance_miles", "active_visits", "num_prefs_met", "est_wait_minutes"]],
-        hide_index=True,
-        column_config={
-            "facility_name": "Facility",
-            "facility_type": "Type",
-            "facility_subtype": "Subtype",
-            "distance_miles": "Distance (mi)",
-            "active_visits": "Active Visits",
-            "num_prefs_met": "Prefs met",
-            "address": "Address",
-            "est_wait_minutes": "Est Wait Time (min)"
-        },
-    )
-
-    labels = {
-        row.id: f"{row.facility_name} — {row.d} mi, ~{int(row.est_wait_minutes)} min wait"
-        for row in recs.itertuples()
-    }
+        labels = {
+            row.id: f"{row.facility_name} — {row.distance_miles} mi, ~{int(row.est_wait_minutes)} min wait"
+            for row in recs.itertuples()
+        }
 
         choice = st.selectbox("Select a facility", list(labels), format_func=labels.get)
         sel = recs[recs["id"] == choice].iloc[0]
@@ -187,10 +167,17 @@ def page_find_care(user):
             type="primary",
             disabled=bool(visit)
         ):
-            start_visit(rid, int(choice))
-            st.session_state.pop("current_request", None)
-            st.success(f"Visit started at {sel['facility_name']}. See **My Visit**.")
-            st.rerun()
+            # the transaction decides whether to book (booked); active + wait say why it didn't
+            booking = start_visit(rid, int(choice))
+            if booking["booked"]:
+                st.session_state.pop("current_request", None)
+                st.session_state.pop("recs", None)
+                st.success(f"Visit started at {sel['facility_name']}, ~{booking['wait']} min wait. See **My Visit**.")
+                st.rerun()
+            elif booking["active"]:
+                st.error("You already have an active visit. Finish or cancel it on the **My Visit** page first.")
+            else:
+                st.error(f"The wait at {sel['facility_name']} is now ~{booking['wait']} min. Please pick another facility.")
 
 
 # --------------------------------------------------------------------------
@@ -255,17 +242,15 @@ def page_my_visit(user):
     if c1.button("Refresh timer"):
         st.rerun()
     # end completed visit
+    # (allocation status is set to 'completed' by the AllocateTrig trigger in GCP)
     if c2.button("End visit", type="primary"):
-        with database() as conn, conn.cursor() as cur:
-            cur.execute(queries["complete_visit"], (time.time(), visit["visit_id"]))
-            cur.execute(queries["set_allocation_status"], ("completed", visit["allocation_id"]))
+        execute(queries["complete_visit"], (time.time(), visit["visit_id"]))
         st.session_state.feedback_alloc = visit["allocation_id"]
         st.rerun()
-    # cancel incomplete visit
+    # cancel incomplete visit: delete the visit, then mark its allocation cancelled
     if c3.button("Cancel visit"):
-        with database() as conn, conn.cursor() as cur:
-            cur.execute(queries["delete_visit"], (visit["visit_id"],))
-            cur.execute(queries["set_allocation_status"], ("cancelled", visit["allocation_id"]))
+        execute(queries["delete_visit"], (visit["visit_id"],))
+        execute(queries["set_allocation_status"], ("cancelled", visit["allocation_id"]))
         st.rerun()
 
 # --------------------------------------------------------------------------
