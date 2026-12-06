@@ -7,7 +7,7 @@ import pandas as pd
 # constant variables used to calculate wait time + distance, and in frontend selectboxes
 MINUTES_PER_VISIT = 15
 METERS_PER_MILE = 1609.344
-FACILITY_TYPES = ["Hospital", "HealthcareCenter"]
+FACILITY_TYPES = ["Hospital", "Healthcare Center"]
 INSURANCE_OPTIONS = ["Active", "Inactive"]
 
 # convert query rows to pandas dataframe (i.e. for recommendations list - easier to parse for location display)
