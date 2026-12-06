@@ -84,7 +84,7 @@ CREATE TRIGGER AllocateTrig
 	AFTER UPDATE ON visit_log
 	FOR EACH ROW
 	BEGIN
-		IF (NEW.status <> OLD.status) AND ((NEW.status = 'completed' OR NEW.status = 'cancelled')) THEN
+		IF (NEW.status <> OLD.status) AND ((NEW.status = 'completed')) THEN
 			UPDATE allocations
 			SET status = 'completed'
 			WHERE allocation_id = NEW.allocation_id;

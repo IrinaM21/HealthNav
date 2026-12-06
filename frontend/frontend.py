@@ -39,9 +39,22 @@ def active_visit(user_id):
 # user has no active visit and the facility's est. wait is under the limit.
 # returns the transaction's final row: booked (1 if the allocation + visit were created, else 0),
 # active (user's active visit count), wait (facility's est. wait, minutes)
+# concurrent bookings: under SERIALIZABLE, MySQL may roll back one of two overlapping bookings
+# (deadlock 1213, or lock wait timeout 1205). nothing is written for the rolled-back one, so we
+# retry once - the retry sees the other booking's committed visit (e.g. updated wait time).
+# returns None if it still conflicts after the retry.
+LOCK_CONFLICT_ERRORS = (1213, 1205)
+
 def start_visit(request_id, facility_id):
-    now = time.time()
-    return transaction(queries["safe_booking"], (request_id, facility_id, request_id, facility_id, now, now))
+    for attempt in range(2):
+        now = time.time()
+        try:
+            return transaction(queries["safe_booking"], (request_id, facility_id, request_id, facility_id, now, now))
+        except pymysql.err.OperationalError as e:
+            # only handle lock conflicts; anything else is a real error
+            if e.args[0] not in LOCK_CONFLICT_ERRORS:
+                raise
+    return None
 
 
 # helper function for find care page: user inputs preferences + location (healthcare request),
@@ -79,6 +92,11 @@ def page_find_care(user):
             submitted = st.form_submit_button("Search facilities", type="primary")
 
         if submitted:
+            # new search: drop the previous request's rec list, so it isn't shown again
+            # if this search fails validation (e.g. invalid zip)
+            st.session_state.pop("current_request", None)
+            st.session_state.pop("recs", None)
+
             # validate zip code
             zip_code = zip_code.strip()
 
@@ -91,11 +109,12 @@ def page_find_care(user):
             #     st.error("ZIP code not found. Please enter a supported ZIP code.")
             #     return
 
-            # validate coordinates - they must be input for distance calculations to work
-            if lat_override or lon_override:
+            # validate coordinates - both must be input for distance calculations to work
+            # (0 is treated as "not entered"; lat/long 0 is never in the US)
+            if lat_override and lon_override:
                 coords = (lat_override, lon_override)
             else:
-                st.error("Please input your coordinates")
+                st.error("Please input both your latitude and longitude")
                 return
                 
             rid = next_id("healthcare_request")
@@ -167,7 +186,9 @@ def page_find_care(user):
         ):
             # the transaction decides whether to book (booked); active + wait say why it didn't
             booking = start_visit(rid, int(choice))
-            if booking["booked"]:
+            if booking is None:
+                st.error("Someone else was booking at the same time. Please try again.")
+            elif booking["booked"]:
                 st.session_state.pop("current_request", None)
                 st.session_state.pop("recs", None)
                 st.success(f"Visit started at {sel['facility_name']}, ~{booking['wait']} min wait. See **My Visit**.")
