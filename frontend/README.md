@@ -2,7 +2,9 @@
 
 Streamlit UI connecting to GCP (`db-fa26.health`)
 
-![stage 4 checkpoint 1](../doc/stage4-chkpt.png)
+![Front Page](../doc/stage4-chkpt.png)
+
+[Project Video](https://drive.google.com/file/d/1xYGG8pCEBfNkB055J6-T7IqQZQizB24z/view?usp=sharing)
 
 ## Contents
 - [0 - Setup](#0---setup)

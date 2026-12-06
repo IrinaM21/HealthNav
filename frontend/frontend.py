@@ -56,9 +56,7 @@ def page_find_care(user):
         st.info("You have an active visit. Finish or cancel it on the **My Visit** page before starting another.")
 
     else:
-        # TODO: consider deleting this. streamlit lets us autofill with default values and/or previous
-        # if they exist, so this is more work than necessary for the user
-        if st.button("Use defaults"): # TODO delete this when ^ uncommented
+        if st.button("Use defaults"):
             st.session_state.update(f_type="Hospital", f_ins=INSURANCE_OPTIONS[0], f_care="", f_dist=25.0)
 
         # healthcare request form
