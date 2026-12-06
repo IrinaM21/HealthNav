@@ -90,8 +90,9 @@ We managed teamwork reasonably well. For Stages 1 and 2, we organized work, disc
 - GCP hosting
 
 #### Vijay:
+- Advanced Program: Constraints (visit log, zip code)
 - Advanced Query: (Initial) Wait Time per Facility
-- CREATE tables: visit log, zip code, 
+- CREATE tables: visit log, zip code
 - INSERTing, joining zip code, user data
 - Additional Queries: user_active_visit
 - GCP hosting
