@@ -77,6 +77,7 @@ We managed teamwork reasonably well. For Stages 1 and 2, we organized work, disc
 - Advanced Query: (Initial) Filter Facilities
 - Merge Advanced Queries (Filter Facilities, Rec List, Wait Time per Facility) into Procedure
 - CREATE tables: users, healthcare request
+- App: streamlit frontend
 - Additional Queries: next_id, insert_request, request_by_id
 
 #### Irina:
